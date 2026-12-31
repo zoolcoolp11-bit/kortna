@@ -1,9 +1,8 @@
 extends Node3D
-# Kortna night stadium: wide pitch, lines, goals, clean LED boards, a bowl with
-# instanced 3D spectators (bodies + heads MultiMesh per stand, no shadows),
-# roofs with rim lamps, floodlight towers with beams and halos, light pools on
-# the pitch, scoreboard, night sky and city skyline. Built for the low side-on
-# broadcast camera (scripts/broadcast_cam.gd).
+# Kortna night stadium: wide pitch, lines, goals, clean LED boards, a closed
+# bowl with instanced 3D spectators (bodies + heads MultiMesh per stand, no
+# shadows), roofs with rim lamps, floodlight towers with beams and halos, light
+# pools on the pitch, scoreboard, night sky and city skyline.
 
 const FX = 20.0
 const FZ = 13.0
@@ -20,10 +19,10 @@ const FAR_FRONT = 15.4
 const SIDE_FRONT = 23.0
 
 const CROWD_PALETTE = [
-	Color(0.92, 0.92, 0.90), Color(0.82, 0.10, 0.10), Color(0.95, 0.78, 0.12),
-	Color(0.10, 0.30, 0.72), Color(0.08, 0.50, 0.26), Color(0.16, 0.16, 0.20),
-	Color(0.90, 0.45, 0.08), Color(0.35, 0.62, 0.90), Color(0.50, 0.14, 0.58),
-	Color(0.75, 0.72, 0.55)
+	Color(0.86, 0.86, 0.84), Color(0.70, 0.09, 0.10), Color(0.86, 0.68, 0.12),
+	Color(0.08, 0.20, 0.50), Color(0.06, 0.38, 0.20), Color(0.10, 0.10, 0.12),
+	Color(0.72, 0.34, 0.07), Color(0.30, 0.48, 0.68), Color(0.34, 0.10, 0.36),
+	Color(0.52, 0.50, 0.46), Color(0.16, 0.18, 0.24), Color(0.62, 0.60, 0.56)
 ]
 const SKINS = [Color(0.74, 0.55, 0.42), Color(0.60, 0.42, 0.31), Color(0.46, 0.32, 0.23), Color(0.34, 0.24, 0.18)]
 
@@ -442,17 +441,17 @@ func _crowd_material():
 func _crowd_color(rng) -> Color:
 	var team = game.teams.team_by_id(game.user_team_id)
 	var r = rng.randf()
-	if r < 0.30:
+	if r < 0.42:
 		var c1 = Color(team["shirt"])
-		return c1.lightened(rng.randf_range(-0.12, 0.22)) * 0.86
-	elif r < 0.42:
+		return c1.lightened(rng.randf_range(-0.18, 0.25)) * 0.80
+	elif r < 0.54:
 		var c2 = Color(team["shorts"])
-		return c2.lightened(rng.randf_range(-0.05, 0.10)) * 0.86
-	elif r < 0.47:
+		return c2.lightened(rng.randf_range(-0.08, 0.05)) * 0.80
+	elif r < 0.60:
 		var c3 = Color(team["gk"])
-		return c3.lightened(rng.randf_range(-0.05, 0.10)) * 0.86
+		return c3.lightened(rng.randf_range(-0.10, 0.05)) * 0.80
 	var p = CROWD_PALETTE[int(rng.randf() * float(CROWD_PALETTE.size())) % CROWD_PALETTE.size()]
-	return p.darkened(rng.randf_range(0.0, 0.28)) * 0.86
+	return p.darkened(rng.randf_range(0.05, 0.38)) * 0.80
 
 func _add_mm(mesh, xforms: Array, cols: Array, mat, aabb: AABB) -> MultiMeshInstance3D:
 	var mm = MultiMesh.new()
@@ -503,7 +502,7 @@ func _stand(axis: String, sign: float, length: float, rows: int, rise: float, tr
 			xforms.append(Transform3D(b, pos))
 			bcols.append(_crowd_color(rng))
 			var skc = SKINS[int(rng.randf() * 4.0) % 4]
-			hcols.append(skc.darkened(rng.randf_range(0.0, 0.16)))
+			hcols.append(skc.darkened(rng.randf_range(0.0, 0.16)) * 0.85)
 	var back_off = front + float(rows) * tread + 0.28
 	var back_h = base_y + float(rows) * rise + 1.3
 	if axis == "z":
@@ -523,13 +522,13 @@ func _build_stands() -> void:
 	var rng = RandomNumberGenerator.new()
 	rng.seed = 4242
 	_stand("z", 1.0, 50.0, 7, 0.50, 0.92, NEAR_FRONT, step_mat, wall_mat, rng)
-	_stand("z", -1.0, 52.0, 15, 0.56, 0.92, FAR_FRONT, step_mat, wall_mat, rng)
-	_stand("x", 1.0, 30.0, 13, 0.56, 0.92, SIDE_FRONT, step_mat, wall_mat, rng)
-	_stand("x", -1.0, 30.0, 13, 0.56, 0.92, SIDE_FRONT, step_mat, wall_mat, rng)
+	_stand("z", -1.0, 54.0, 15, 0.56, 0.92, FAR_FRONT, step_mat, wall_mat, rng)
+	_stand("x", 1.0, 31.0, 13, 0.56, 0.92, SIDE_FRONT, step_mat, wall_mat, rng)
+	_stand("x", -1.0, 31.0, 13, 0.56, 0.92, SIDE_FRONT, step_mat, wall_mat, rng)
 	_add_box(Vector3(50.0, 0.8, 0.16), Vector3(0.0, 0.4, NEAR_FRONT - 0.10), wall_mat, null, true)
-	_add_box(Vector3(52.0, 0.8, 0.16), Vector3(0.0, 0.4, -(FAR_FRONT - 0.10)), wall_mat, null, true)
-	_add_box(Vector3(0.16, 0.8, 30.0), Vector3(SIDE_FRONT - 0.10, 0.4, 0.0), wall_mat, null, true)
-	_add_box(Vector3(0.16, 0.8, 30.0), Vector3(-(SIDE_FRONT - 0.10), 0.4, 0.0), wall_mat, null, true)
+	_add_box(Vector3(54.0, 0.8, 0.16), Vector3(0.0, 0.4, -(FAR_FRONT - 0.10)), wall_mat, null, true)
+	_add_box(Vector3(0.16, 0.8, 31.0), Vector3(SIDE_FRONT - 0.10, 0.4, 0.0), wall_mat, null, true)
+	_add_box(Vector3(0.16, 0.8, 31.0), Vector3(-(SIDE_FRONT - 0.10), 0.4, 0.0), wall_mat, null, true)
 
 func _build_banners() -> void:
 	var cols = [Color(0.62, 0.05, 0.07), Color(0.88, 0.74, 0.14), Color(0.05, 0.22, 0.60), Color(0.88, 0.88, 0.88), Color(0.06, 0.42, 0.22)]
@@ -602,33 +601,39 @@ func _build_roof() -> void:
 	var roof_mat = models.color_mat(Color(0.050, 0.055, 0.068), 0.9)
 	var trim_mat = models.color_mat(Color(0.13, 0.14, 0.17), 0.6, 0.3)
 	var strip_mat = models.glow_mat(Color(1.0, 0.90, 0.72), 1.5)
-	var far = _add_box(Vector3(52.0, 0.42, 12.8), Vector3(0, 11.0, -24.2), roof_mat, null, true)
+	var far = _add_box(Vector3(54.0, 0.42, 12.8), Vector3(0, 11.0, -24.2), roof_mat, null, true)
 	far.rotation.x = 0.10
-	_add_box(Vector3(52.0, 0.46, 0.28), Vector3(0, 10.32, -17.62), trim_mat, null, true)
-	_add_box(Vector3(51.0, 0.06, 0.10), Vector3(0, 10.06, -17.45), strip_mat, null, true)
-	for i in range(22):
-		_add_box(Vector3(0.55, 0.10, 0.14), Vector3(-23.1 + float(i) * 2.2, 10.02, -17.40), strip_mat, extra_root, true)
+	_add_box(Vector3(54.0, 0.46, 0.28), Vector3(0, 10.32, -17.62), trim_mat, null, true)
+	_add_box(Vector3(53.0, 0.06, 0.10), Vector3(0, 10.06, -17.45), strip_mat, null, true)
+	for i in range(23):
+		_add_box(Vector3(0.55, 0.10, 0.14), Vector3(-24.2 + float(i) * 2.2, 10.02, -17.40), strip_mat, extra_root, true)
 	for sx in [-1.0, 1.0]:
 		var s = float(sx)
 		var side = _add_box(Vector3(12.0, 0.42, 31.0), Vector3(s * 29.4, 9.7, 0.0), roof_mat, null, true)
 		side.rotation.z = s * 0.10
 		_add_box(Vector3(0.28, 0.46, 31.0), Vector3(s * 23.62, 8.98, 0.0), trim_mat, null, true)
 		_add_box(Vector3(0.10, 0.06, 30.0), Vector3(s * 23.45, 8.72, 0.0), strip_mat, null, true)
-	for px in [-25.6, 25.6]:
-		_add_box(Vector3(0.55, 3.0, 0.55), Vector3(px, 9.9, -30.0), trim_mat, null, true)
-	for sz in [-1.0, 1.0]:
-		for px2 in [-34.6, 34.6]:
-			_add_box(Vector3(0.55, 2.4, 0.55), Vector3(px2, 9.2, float(sz) * 14.2), trim_mat, null, true)
+	# corner blocks and roof slabs close the bowl
+	for sx2 in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var cx = float(sx2)
+			var cz = float(sz)
+			_add_box(Vector3(12.0, 10.2, 12.0), Vector3(cx * 30.4, 5.1, cz * 22.0), roof_mat, null, true)
+			_add_box(Vector3(13.8, 0.42, 13.8), Vector3(cx * 29.9, 10.85, cz * 23.0), roof_mat, null, true)
+			_add_box(Vector3(0.30, 0.46, 12.0), Vector3(cx * 24.35, 10.15, cz * 22.0), trim_mat, null, true)
+			_add_box(Vector3(12.0, 0.46, 0.30), Vector3(cx * 30.4, 10.15, cz * 15.85), trim_mat, null, true)
+	for px in [-27.0, 27.0]:
+		_add_box(Vector3(0.55, 3.0, 0.55), Vector3(px, 9.9, -30.4), trim_mat, null, true)
 
 func _build_floodlights() -> void:
 	var pole_mat = models.color_mat(Color(0.10, 0.11, 0.14), 0.55, 0.5)
 	var lamp_mat = models.glow_mat(Color(1.0, 0.95, 0.82), 2.8)
-	var positions = [Vector3(27.5, 0, 16.9), Vector3(-27.5, 0, 16.9), Vector3(27.5, 0, -16.9), Vector3(-27.5, 0, -16.9)]
+	var positions = [Vector3(31.0, 10.2, 22.0), Vector3(-31.0, 10.2, 22.0), Vector3(31.0, 10.2, -22.0), Vector3(-31.0, 10.2, -22.0)]
 	for p in positions:
 		var base = Vector3(p)
-		_add_cylinder(0.42, 20.0, base + Vector3(0, 10.0, 0), pole_mat, null, 0.22)
+		_add_cylinder(0.40, 11.0, base + Vector3(0, 5.5, 0), pole_mat, null, 0.22)
 		var head = Node3D.new()
-		head.position = base + Vector3(0, 20.6, 0)
+		head.position = base + Vector3(0, 11.6, 0)
 		add_child(head)
 		head.look_at(Vector3(0, 0.5, 0), Vector3.UP)
 		_add_box(Vector3(4.4, 2.2, 0.32), Vector3.ZERO, pole_mat, head, true)
@@ -670,9 +675,9 @@ func _build_rig(pos: Vector3, pole_mat, lamp_mat) -> void:
 		add_child(lamp)
 	var halo = MeshInstance3D.new()
 	var hq = QuadMesh.new()
-	hq.size = Vector2(7.5, 5.0)
+	hq.size = Vector2(9.5, 6.5)
 	halo.mesh = hq
-	halo.material_override = models.additive_mat("glow", Color(1.0, 0.93, 0.78, 0.42), true)
+	halo.material_override = models.additive_mat("glow", Color(1.0, 0.93, 0.78, 0.55), true)
 	halo.position = Vector3(pos.x, pos.y + 0.1, pos.z)
 	halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	extra_root.add_child(halo)
@@ -683,14 +688,14 @@ func _build_rig(pos: Vector3, pole_mat, lamp_mat) -> void:
 		return
 	var cone = MeshInstance3D.new()
 	var cm = CylinderMesh.new()
-	cm.top_radius = 0.7
-	cm.bottom_radius = 6.2
+	cm.top_radius = 0.8
+	cm.bottom_radius = 6.8
 	cm.height = L
 	cm.radial_segments = 14
 	cm.cap_top = false
 	cm.cap_bottom = false
 	cone.mesh = cm
-	cone.material_override = models.additive_mat("beam", Color(1.0, 0.94, 0.80, 0.13))
+	cone.material_override = models.additive_mat("beam", Color(1.0, 0.94, 0.80, 0.30))
 	var b = Basis.looking_at(dir, Vector3.UP)
 	var node = Node3D.new()
 	node.transform = Transform3D(b, pos)
@@ -759,11 +764,11 @@ func _build_city() -> void:
 	var beacon_mat = models.glow_mat(Color(1.0, 0.12, 0.08), 2.5)
 	for i in range(64):
 		var ang = TAU * float(i) / 64.0 + rng.randf_range(-0.04, 0.04)
-		var rad = rng.randf_range(55.0, 88.0)
+		var rad = rng.randf_range(58.0, 90.0)
 		var x = cos(ang) * rad
 		var z = sin(ang) * rad
 		var w = rng.randf_range(7.0, 14.0)
-		var h = rng.randf_range(13.0, 30.0)
+		var h = rng.randf_range(14.0, 32.0)
 		var d = rng.randf_range(7.0, 11.0)
 		var house = _add_box(Vector3(w, h, d), Vector3(x, h * 0.5, z), mats[i % mats.size()], null, true)
 		house.rotation.y = -ang + PI * 0.5
@@ -779,7 +784,7 @@ func _build_city() -> void:
 			beacon.position = Vector3(x, h + 0.5, z)
 			beacon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(beacon)
-	var palms = [Vector3(30.5, 0, -20.8), Vector3(-30.5, 0, -20.8), Vector3(31.5, 0, 21.5), Vector3(-31.5, 0, 21.5), Vector3(21.0, 0, 25.5), Vector3(-21.0, 0, 25.5)]
+	var palms = [Vector3(16.5, 0, 25.5), Vector3(-16.5, 0, 25.5), Vector3(4.0, 0, 27.0), Vector3(-5.5, 0, 26.2)]
 	for pp in palms:
 		var ph = models.spawn_palm(7.2)
 		if ph != null:

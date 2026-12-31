@@ -5,17 +5,17 @@ extends Node
 
 var game = null
 var arena = null
-var _pos = Vector3(0.0, 14.5, 33.5)
-var _look = Vector3(0.0, 4.2, -2.0)
+var _pos = Vector3(0.0, 13.5, 31.0)
+var _look = Vector3(0.0, 3.4, -1.5)
 var _ang = 0.0
 var _diag_done = false
 var _diag_frames = 0
 
-const PLAY_FOV = 42.0
-const CAM_Y = 14.5
-const CAM_Z = 33.5
-const LOOK_Y = 4.2
-const LOOK_Z = -2.0
+const PLAY_FOV = 40.0
+const CAM_Y = 13.5
+const CAM_Z = 31.0
+const LOOK_Y = 3.4
+const LOOK_Z = -1.5
 
 func _ready() -> void:
 	game = get_parent()
@@ -68,9 +68,9 @@ func goal_targets() -> Array:
 			c = arena.scorer.position
 		else:
 			c = arena.ball_pos
-	var cam_x = clampf(c.x - 2.8, -15.0, 15.0)
-	var cam_z = clampf(c.z + 9.0, 4.5, 12.5)
-	return [Vector3(cam_x, 6.4, cam_z), Vector3(clampf(c.x, -18.0, 18.0), 1.1, clampf(c.z, -12.0, 12.0))]
+	var cam_x = clampf(c.x - 2.6, -15.0, 15.5)
+	var cam_z = clampf(c.z + 8.6, 4.5, 12.5)
+	return [Vector3(cam_x, 6.1, cam_z), Vector3(clampf(c.x, -18.0, 18.0), 1.0, clampf(c.z, -11.5, 11.5))]
 
 func _play_smooth(delta: float) -> void:
 	var t = play_targets()
@@ -87,17 +87,17 @@ func _goal_smooth(delta: float) -> void:
 	_apply(_pos, _look, 42.0)
 
 func _orbit() -> void:
-	var r = 48.0
+	var r = 46.0
 	var px = cos(_ang * 0.07) * r
 	var pz = sin(_ang * 0.07) * r * 0.8
-	var py = 24.0 + sin(_ang * 0.16) * 1.2
+	var py = 23.0 + sin(_ang * 0.16) * 1.2
 	_apply(Vector3(px, py, pz), Vector3(0.0, 2.5, 0.0), 46.0)
 
 func _intro() -> void:
 	var st = float(game.state_t)
 	var k = clampf(st / 2.0, 0.0, 1.0)
 	var e = k * k * (3.0 - 2.0 * k)
-	var p0 = Vector3(0.0, 21.0, 48.0)
+	var p0 = Vector3(0.0, 20.0, 46.0)
 	var l0 = Vector3(0.0, 2.0, 0.0)
 	var t = play_targets()
 	_pos = p0.lerp(t[0], e)
@@ -106,7 +106,7 @@ func _intro() -> void:
 
 func shot(which: String) -> void:
 	if which == "menu":
-		_apply(Vector3(36.0, 19.0, 36.0), Vector3(0.0, 2.5, 0.0), 46.0)
+		_apply(Vector3(30.0, 17.0, 40.0), Vector3(0.0, 2.5, 0.0), 48.0)
 	elif which == "play":
 		var t = play_targets()
 		_pos = t[0]
@@ -118,7 +118,7 @@ func shot(which: String) -> void:
 		_look = g[1]
 		_apply(_pos, _look, 42.0)
 	elif which == "result":
-		_apply(Vector3(0.0, 24.0, 38.0), Vector3(0.0, 3.0, 0.0), 42.0)
+		_apply(Vector3(0.0, 22.0, 36.0), Vector3(0.0, 2.5, 0.0), 42.0)
 
 # ---------- diagnostics (printed into the CI log) ----------
 
