@@ -88,9 +88,9 @@ func _run() -> void:
 	await _wait(1.4)
 	await _wait_frames(4)
 	game.state = "frozen"
-	game.camera.global_position = Vector3(16.0, 9.5, 17.0)
-	game.camera.look_at(Vector3(0.0, 2.2, 0.0), Vector3.UP)
-	game.camera.fov = 56.0
+	game.camera.global_position = Vector3(11.5, 7.6, 8.0)
+	game.camera.look_at(Vector3(0.0, 1.8, 0.0), Vector3.UP)
+	game.camera.fov = 58.0
 	await _wait_frames(3)
 	await _capture("01-main-menu.png")
 
@@ -184,21 +184,28 @@ func _run() -> void:
 		scorer.set_pose(Vector3(11.2, 0.0, 0.5), 0.0)
 	var mate1 = _player(0, 9)
 	if mate1 != null and mate1 != scorer:
-		mate1.set_pose(Vector3(9.8, 0.0, 2.1), 1.0)
+		mate1.set_pose(Vector3(12.2, 0.0, 2.3), 2.4)
 	var mate2 = _player(0, 8)
 	if mate2 != null and mate2 != scorer:
-		mate2.set_pose(Vector3(9.6, 0.0, -1.7), -1.0)
+		mate2.set_pose(Vector3(11.8, 0.0, -1.5), -2.4)
 	var mid = _player(0, 6)
 	if mid != null:
-		mid.set_pose(Vector3(10.0, 0.0, 0.4), 0.5)
+		mid.set_pose(Vector3(12.2, 0.0, 1.0), 1.4)
+	for p in game.arena.players:
+		if p == scorer or p == mate1 or p == mate2 or p == mid or p.is_keeper:
+			continue
+		if p.team == 1:
+			p.set_pose(Vector3(12.4 + float(p.idx % 3) * 0.5, 0.0, -3.2 - float(p.idx % 4) * 0.9), PI)
+		else:
+			p.set_pose(Vector3(8.2 - float(p.idx % 4) * 1.1, 0.0, -4.2 - float(p.idx % 3) * 0.9), PI * 0.5)
 	game.arena._update_rings()
 	game.arena._update_ball_visuals(0.0)
 	_set_controls(true)
 	game.arena._on_goal(0)
 	await _wait(0.35)
 	game.state = "frozen"
-	game.camera.global_position = Vector3(6.7, 3.1, 4.9)
-	game.camera.look_at(Vector3(11.0, 1.05, 0.45), Vector3.UP)
+	game.camera.global_position = Vector3(6.4, 3.0, 4.6)
+	game.camera.look_at(Vector3(11.4, 1.05, 0.5), Vector3.UP)
 	game.camera.fov = 52.0
 	await _wait_frames(2)
 	await _capture("04-goal-celebration.png")

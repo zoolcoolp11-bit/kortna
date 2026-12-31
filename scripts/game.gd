@@ -69,6 +69,16 @@ func _ready() -> void:
 	stadium = load("res://scripts/stadium.gd").new()
 	add_child(stadium)
 	stadium.build(self)
+	for sp in stadium.flood_lights:
+		sp.light_energy = 5.0
+	if stadium.moon != null:
+		stadium.moon.light_energy = 0.42
+	for c in stadium.get_children():
+		if c is WorldEnvironment:
+			var we = c as WorldEnvironment
+			if we.environment != null:
+				we.environment.ambient_light_energy = 0.42
+				we.environment.tonemap_exposure = 0.95
 	camera = Camera3D.new()
 	camera.fov = 58.0
 	camera.near = 0.1
@@ -170,7 +180,7 @@ func _style_button(b: Button, fs = 26, primary = false) -> void:
 		sb.border_color = Color(0.55, 0.68, 0.85, 0.55)
 	sb.set_border_width_all(2)
 	sb.set_corner_radius_all(12)
-	sb.set_content_margin_all(12)
+	sb.set_content_margin_all(10)
 	b.add_theme_stylebox_override("normal", sb)
 	var sb2 = sb.duplicate() as StyleBoxFlat
 	if primary:
@@ -179,7 +189,7 @@ func _style_button(b: Button, fs = 26, primary = false) -> void:
 		sb2.bg_color = Color(0.12, 0.2, 0.32, 0.96)
 	b.add_theme_stylebox_override("hover", sb2)
 	b.add_theme_stylebox_override("pressed", sb2)
-	b.custom_minimum_size = Vector2(440, 64)
+	b.custom_minimum_size = Vector2(440, 60)
 
 func _label(text: String, fs: int, color: Color, align = HORIZONTAL_ALIGNMENT_CENTER) -> Label:
 	var l = Label.new()
@@ -198,7 +208,7 @@ func _panel_style() -> StyleBoxFlat:
 	psb.border_color = Color(0.95, 0.78, 0.38, 0.75)
 	psb.set_border_width_all(2)
 	psb.set_corner_radius_all(18)
-	psb.set_content_margin_all(26)
+	psb.set_content_margin_all(24)
 	return psb
 
 func _build_menu() -> void:
@@ -216,8 +226,8 @@ func _build_menu() -> void:
 	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var margin = MarginContainer.new()
 	margin.add_theme_constant_override("margin_left", 52)
-	margin.add_theme_constant_override("margin_top", 34)
-	margin.add_theme_constant_override("margin_bottom", 28)
+	margin.add_theme_constant_override("margin_top", 24)
+	margin.add_theme_constant_override("margin_bottom", 20)
 	margin.add_theme_constant_override("margin_right", 52)
 	menu_root.add_child(margin)
 	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -225,44 +235,48 @@ func _build_menu() -> void:
 	margin.add_child(hb)
 	menu_panel = PanelContainer.new()
 	menu_panel.add_theme_stylebox_override("panel", _panel_style())
-	menu_panel.custom_minimum_size = Vector2(560, 0)
+	menu_panel.custom_minimum_size = Vector2(540, 0)
 	menu_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hb.add_child(menu_panel)
 	var spacer = Control.new()
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hb.add_child(spacer)
 	var vb = VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 10)
+	vb.add_theme_constant_override("separation", 8)
 	menu_panel.add_child(vb)
-	title_label = _label("كورتنا", 100, Color(1.0, 0.86, 0.45))
-	title_label.add_theme_constant_override("outline_size", 12)
+	title_label = _label("كورتنا", 80, Color(1.0, 0.86, 0.45))
+	title_label.add_theme_constant_override("outline_size", 10)
 	vb.add_child(title_label)
-	vb.add_child(_label("ملعب الحلة — كرة قدم ١١ ضد ١١", 24, Color(0.95, 0.92, 0.84)))
-	vb.add_child(_label("ليل تحت الكشافات • دقيقتين • من يفرض قدمه؟", 17, Color(0.72, 0.82, 0.95)))
+	vb.add_child(_label("ملعب الحلة — كرة قدم ١١ ضد ١١", 22, Color(0.95, 0.92, 0.84)))
+	vb.add_child(_label("ليل تحت الكشافات • دقيقتين • من يفرض قدمه؟", 15, Color(0.72, 0.82, 0.95)))
 	var gap = Control.new()
-	gap.custom_minimum_size = Vector2(0, 6)
+	gap.custom_minimum_size = Vector2(0, 4)
 	vb.add_child(gap)
 	var b_start = Button.new()
 	b_start.text = "ابدأ المباراة"
-	_style_button(b_start, 32, true)
+	_style_button(b_start, 28, true)
+	b_start.custom_minimum_size = Vector2(400, 54)
 	b_start.pressed.connect(_on_start_pressed)
 	vb.add_child(b_start)
 	var b_team = Button.new()
 	b_team.text = "الفريق والخطة"
-	_style_button(b_team, 24, false)
+	_style_button(b_team, 21, false)
+	b_team.custom_minimum_size = Vector2(400, 52)
 	b_team.pressed.connect(_show_teams)
 	vb.add_child(b_team)
 	var b_set = Button.new()
 	b_set.text = "الإعدادات"
-	_style_button(b_set, 24, false)
+	_style_button(b_set, 21, false)
+	b_set.custom_minimum_size = Vector2(400, 52)
 	b_set.pressed.connect(_show_settings)
 	vb.add_child(b_set)
 	var b_about = Button.new()
 	b_about.text = "حول اللعبة"
-	_style_button(b_about, 24, false)
+	_style_button(b_about, 21, false)
+	b_about.custom_minimum_size = Vector2(400, 52)
 	b_about.pressed.connect(_show_about)
 	vb.add_child(b_about)
-	vb.add_child(_label("نسخة 1.1 — من صنع Pally لأبوبكر", 14, Color(0.65, 0.7, 0.78)))
+	vb.add_child(_label("نسخة 1.1 — من صنع Pally لأبوبكر", 13, Color(0.65, 0.7, 0.78)))
 	settings_root = _build_settings_panel()
 	menu_layer.add_child(settings_root)
 	about_root = _build_about_panel()
@@ -301,13 +315,13 @@ func _build_team_panel() -> Control:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var panel = PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", _panel_style())
-	panel.custom_minimum_size = Vector2(1080, 0)
+	panel.custom_minimum_size = Vector2(1060, 0)
 	center.add_child(panel)
 	var vb = VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 10)
+	vb.add_theme_constant_override("separation", 8)
 	panel.add_child(vb)
-	vb.add_child(_label("الفريق والخطة", 38, Color(1.0, 0.86, 0.45)))
-	team_header = _label("", 19, Color(0.95, 0.92, 0.84))
+	vb.add_child(_label("الفريق والخطة", 36, Color(1.0, 0.86, 0.45)))
+	team_header = _label("", 18, Color(0.95, 0.92, 0.84))
 	vb.add_child(team_header)
 	var hb = HBoxContainer.new()
 	hb.add_theme_constant_override("separation", 18)
@@ -321,35 +335,35 @@ func _build_team_panel() -> Control:
 	left.add_child(tabs)
 	var t_user = Button.new()
 	t_user.text = "فريقك"
-	_style_button(t_user, 22, true)
-	t_user.custom_minimum_size = Vector2(0, 46)
+	_style_button(t_user, 21, true)
+	t_user.custom_minimum_size = Vector2(0, 44)
 	t_user.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	t_user.pressed.connect(_set_team_tab.bind(0))
 	tabs.add_child(t_user)
 	var t_opp = Button.new()
 	t_opp.text = "الخصم"
-	_style_button(t_opp, 22, false)
-	t_opp.custom_minimum_size = Vector2(0, 46)
+	_style_button(t_opp, 21, false)
+	t_opp.custom_minimum_size = Vector2(0, 44)
 	t_opp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	t_opp.pressed.connect(_set_team_tab.bind(1))
 	tabs.add_child(t_opp)
 	team_grid = GridContainer.new()
 	team_grid.columns = 2
 	team_grid.add_theme_constant_override("h_separation", 8)
-	team_grid.add_theme_constant_override("v_separation", 6)
+	team_grid.add_theme_constant_override("v_separation", 5)
 	left.add_child(team_grid)
 	var right = VBoxContainer.new()
 	right.custom_minimum_size = Vector2(390, 0)
 	right.add_theme_constant_override("separation", 8)
 	hb.add_child(right)
-	right.add_child(_label("الخطة", 24, Color(1.0, 0.86, 0.45)))
+	right.add_child(_label("الخطة", 23, Color(1.0, 0.86, 0.45)))
 	var frow = HBoxContainer.new()
 	frow.add_theme_constant_override("separation", 6)
 	right.add_child(frow)
 	for fname in teams.FORMATION_NAMES:
 		var fb = Button.new()
 		fb.text = String(fname)
-		_style_button(fb, 20, false)
+		_style_button(fb, 19, false)
 		fb.custom_minimum_size = Vector2(0, 40)
 		fb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		fb.pressed.connect(_on_formation_pressed.bind(String(fname)))
@@ -359,14 +373,14 @@ func _build_team_panel() -> Control:
 	formation_view.custom_minimum_size = Vector2(380, 250)
 	formation_view.ui_font = ui_font
 	right.add_child(formation_view)
-	formation_info = _label("", 17, Color(0.9, 0.9, 0.86))
+	formation_info = _label("", 16, Color(0.9, 0.9, 0.86))
 	formation_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	formation_info.custom_minimum_size = Vector2(370, 0)
 	right.add_child(formation_info)
 	var back = Button.new()
 	back.text = "رجوع"
-	_style_button(back, 23, true)
-	back.custom_minimum_size = Vector2(0, 46)
+	_style_button(back, 22, true)
+	back.custom_minimum_size = Vector2(0, 44)
 	back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	back.pressed.connect(_hide_sub_panels)
 	vb.add_child(back)
@@ -427,7 +441,7 @@ func _refresh_team_panel() -> void:
 	for i in range(formation_buttons.size()):
 		var fb = formation_buttons[i]
 		var is_sel = (String(teams.FORMATION_NAMES[i]) == formation_choice)
-		_style_button(fb, 20, is_sel)
+		_style_button(fb, 19, is_sel)
 		fb.custom_minimum_size = Vector2(0, 40)
 		fb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
@@ -472,26 +486,26 @@ func _build_settings_panel() -> Control:
 	var vb = VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 12)
 	panel.add_child(vb)
-	vb.add_child(_label("الإعدادات", 44, Color(1.0, 0.86, 0.45)))
+	vb.add_child(_label("الإعدادات", 42, Color(1.0, 0.86, 0.45)))
 	btn_sound = Button.new()
-	_style_button(btn_sound, 24, false)
+	_style_button(btn_sound, 23, false)
 	btn_sound.pressed.connect(_toggle_sound)
 	vb.add_child(btn_sound)
 	btn_shadows = Button.new()
-	_style_button(btn_shadows, 24, false)
+	_style_button(btn_shadows, 23, false)
 	btn_shadows.pressed.connect(_toggle_shadows)
 	vb.add_child(btn_shadows)
 	btn_quality = Button.new()
-	_style_button(btn_quality, 24, false)
+	_style_button(btn_quality, 23, false)
 	btn_quality.pressed.connect(_toggle_quality)
 	vb.add_child(btn_quality)
 	btn_crowd = Button.new()
-	_style_button(btn_crowd, 24, false)
+	_style_button(btn_crowd, 23, false)
 	btn_crowd.pressed.connect(_toggle_crowd)
 	vb.add_child(btn_crowd)
 	var back = Button.new()
 	back.text = "رجوع"
-	_style_button(back, 24, true)
+	_style_button(back, 23, true)
 	back.pressed.connect(_hide_sub_panels)
 	vb.add_child(back)
 	return root
@@ -514,7 +528,7 @@ func _build_about_panel() -> Control:
 	var vb = VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 10)
 	panel.add_child(vb)
-	vb.add_child(_label("حول اللعبة", 42, Color(1.0, 0.86, 0.45)))
+	vb.add_child(_label("حول اللعبة", 40, Color(1.0, 0.86, 0.45)))
 	var txt = "كورتنا — كرة قدم ١١ ضد ١١ في ملعب ليلي.\n\n"
 	txt += "اختر فريقك والخصم (أندية ومنتخبات) والخطة: 4-3-3 أو 4-4-2 أو 3-5-2.\n"
 	txt += "حكم يرافق اللعب + صافرة + جمهور مدرجات.\n\n"
@@ -530,7 +544,7 @@ func _build_about_panel() -> Control:
 	vb.add_child(body)
 	var back = Button.new()
 	back.text = "رجوع"
-	_style_button(back, 24, true)
+	_style_button(back, 23, true)
 	back.pressed.connect(_hide_sub_panels)
 	vb.add_child(back)
 	return root
@@ -555,16 +569,16 @@ func _build_overlay() -> void:
 	panel.add_theme_stylebox_override("panel", _panel_style())
 	center.add_child(panel)
 	overlay_vbox = VBoxContainer.new()
-	overlay_vbox.add_theme_constant_override("separation", 12)
+	overlay_vbox.add_theme_constant_override("separation", 10)
 	panel.add_child(overlay_vbox)
 
 func _show_overlay(title: String, subtitle: String, body: String, buttons: Array) -> void:
 	for c in overlay_vbox.get_children():
 		overlay_vbox.remove_child(c)
 		c.queue_free()
-	overlay_vbox.add_child(_label(title, 46, Color(1.0, 0.86, 0.45)))
+	overlay_vbox.add_child(_label(title, 44, Color(1.0, 0.86, 0.45)))
 	if subtitle != "":
-		overlay_vbox.add_child(_label(subtitle, 23, Color(0.95, 0.92, 0.84)))
+		overlay_vbox.add_child(_label(subtitle, 22, Color(0.95, 0.92, 0.84)))
 	if body != "":
 		var bl = _label(body, 18, Color(0.9, 0.88, 0.8))
 		bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -573,7 +587,8 @@ func _show_overlay(title: String, subtitle: String, body: String, buttons: Array
 	for b in buttons:
 		var btn = Button.new()
 		btn.text = b["text"]
-		_style_button(btn, 24, false)
+		_style_button(btn, 22, false)
+		btn.custom_minimum_size = Vector2(440, 52)
 		btn.pressed.connect(b["cb"])
 		overlay_vbox.add_child(btn)
 	overlay_root.visible = true
@@ -802,10 +817,10 @@ func _update_intro_camera() -> void:
 	if arena.controlled != null:
 		focus = arena.controlled.position
 	var p0 = Vector3(22, 12, 12)
-	var p1 = Vector3(focus.x - 6.2, 3.6, focus.z * 0.6)
+	var p1 = Vector3(focus.x - 6.4, 3.2, focus.z * 0.6)
 	camera.global_position = p0.lerp(p1, e)
 	var l0 = Vector3(0, 2.0, 0)
-	var l1 = Vector3(focus.x + 4.4, 1.1, focus.z * 0.82)
+	var l1 = Vector3(focus.x + 5.0, 1.32, focus.z * 0.86)
 	camera.look_at(l0.lerp(l1, e), Vector3.UP)
 	if state_t > 2.2:
 		state = "play"
@@ -824,15 +839,15 @@ func _update_play_camera(delta: float) -> void:
 		focus = arena.controlled.position
 	var bd = Vector2(arena.ball_pos.x - focus.x, arena.ball_pos.z - focus.z).length()
 	focus = focus.lerp(arena.ball_pos, 0.24)
-	var back = 5.3 + clampf(bd * 0.16, 0.0, 1.4)
+	var back = 6.3 + clampf(bd * 0.12, 0.0, 1.2)
 	var side = clampf(focus.z * 0.62, -4.8, 4.8)
-	var cam_target = Vector3(clampf(focus.x - back, -17.5, 10.0), 3.3, side)
+	var cam_target = Vector3(clampf(focus.x - back, -17.5, 9.5), 2.85, side)
 	var cp = camera.global_position
 	var np = cp.lerp(cam_target, clampf(delta * 5.5, 0.0, 1.0))
 	if cam_shake_amt > 0.0:
 		np += Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), 0.0) * cam_shake_amt
 	camera.global_position = np
-	camera.look_at(Vector3(focus.x + 4.6, 1.15, focus.z * 0.84), Vector3.UP)
+	camera.look_at(Vector3(focus.x + 5.2, 1.32, focus.z * 0.86), Vector3.UP)
 	camera.fov = 58.0
 
 func _update_goal_camera(delta: float) -> void:
@@ -868,11 +883,11 @@ func _physics_process(delta: float) -> void:
 	if state == "menu":
 		menu_t += delta
 		orbit_angle += delta * 0.085
-		var r = 18.0
-		var cy = 8.4 + sin(menu_t * 0.25) * 0.8
-		camera.global_position = Vector3(cos(orbit_angle) * r - 1.0, cy, sin(orbit_angle) * r * 0.7)
-		camera.look_at(Vector3(0, 2.4, 0), Vector3.UP)
-		camera.fov = 56.0
+		var r = 12.5
+		var cy = 7.4 + sin(menu_t * 0.25) * 0.5
+		camera.global_position = Vector3(cos(orbit_angle) * r - 1.0, cy, sin(orbit_angle) * r * 0.72)
+		camera.look_at(Vector3(0, 1.8, 0), Vector3.UP)
+		camera.fov = 58.0
 	elif state == "intro":
 		_update_intro_camera()
 	elif state == "play":
@@ -885,8 +900,8 @@ func _physics_process(delta: float) -> void:
 		_update_hud()
 	elif state == "ended":
 		orbit_angle += delta * 0.12
-		var r2 = 14.0
-		camera.global_position = Vector3(cos(orbit_angle) * r2, 6.2, sin(orbit_angle) * r2 * 0.8)
+		var r2 = 13.0
+		camera.global_position = Vector3(cos(orbit_angle) * r2, 5.8, sin(orbit_angle) * r2 * 0.8)
 		camera.look_at(Vector3(0, 1.4, 0), Vector3.UP)
 
 func _on_goal_scored(team: int) -> void:
