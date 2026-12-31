@@ -3,6 +3,8 @@ extends RefCounted
 # falls back to procedural art when files are missing.
 
 const CHAR_COUNT = 12
+const SKIN_TONES = [Color(0.88, 0.69, 0.56), Color(0.76, 0.57, 0.44), Color(0.62, 0.44, 0.32), Color(0.48, 0.34, 0.25), Color(0.35, 0.24, 0.18)]
+const HAIR_COLORS = [Color(0.05, 0.045, 0.04), Color(0.11, 0.075, 0.045), Color(0.22, 0.14, 0.07), Color(0.46, 0.33, 0.15), Color(0.16, 0.14, 0.13)]
 
 var _mats = {}
 var _tex = {}
@@ -133,16 +135,16 @@ func grass_material() -> ShaderMaterial:
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform bool use_tex = false;
-uniform vec2 tiling = vec2(11.0, 8.0);
-uniform float stripe_count = 14.0;
+uniform vec2 tiling = vec2(14.0, 10.0);
+uniform float stripe_count = 20.0;
 void fragment() {
-	vec3 c = vec3(0.075, 0.270, 0.085);
-	if (use_tex) { c = texture(albedo_tex, UV * tiling).rgb * vec3(0.62, 0.88, 0.58); }
+	vec3 c = vec3(0.060, 0.240, 0.075);
+	if (use_tex) { c = texture(albedo_tex, UV * tiling).rgb * vec3(0.60, 0.92, 0.58); }
 	float s = step(0.5, fract(UV.x * stripe_count));
-	c *= mix(0.90, 1.08, s);
+	c *= mix(0.84, 1.14, s);
 	ALBEDO = c;
-	ROUGHNESS = 0.96;
-	SPECULAR = 0.04;
+	ROUGHNESS = 0.95;
+	SPECULAR = 0.06;
 }
 """
 	m.shader = sh
@@ -313,7 +315,6 @@ func _surface_role(mi: MeshInstance3D, i: int) -> String:
 			var sm = mat as StandardMaterial3D
 			if sm.albedo_texture != null:
 				hint += " " + String(sm.albedo_texture.resource_path).to_lower()
-	# keep skin, hair, boots and accessories in their original materials
 	if _has_any(hint, ["face", "skin", "hair", "beard", "eye", "brow", "mouth", "tooth", "ear"]):
 		return ""
 	if _has_any(hint, ["boot", "shoe", "stud", "cleat", "glove", "leather", "sole"]):
@@ -323,11 +324,9 @@ func _surface_role(mi: MeshInstance3D, i: int) -> String:
 	if _has_any(hint, ["short", "pant", "trunk", "waist"]):
 		return "shorts"
 	if _has_any(hint, ["kit", "shirt", "jersey", "top", "torso", "chest", "vest", "singlet", "jacket", "hoodie"]):
-		# on the vinish footballer "Kit_White" is the shorts/trim, "Kit_Red" the shirt
 		if _has_any(hint, ["white", "short", "pant"]):
 			return "shorts"
 		return "shirt"
-	# geometry fallback by height of the surface in the bind pose (model is 1.8 m)
 	var met = _surface_metric(mesh, i)
 	if int(met[3]) <= 0:
 		return ""
@@ -343,7 +342,51 @@ func _surface_role(mi: MeshInstance3D, i: int) -> String:
 		return "shirt"
 	return ""
 
-func retint_character(root: Node, kit: Color, shorts: Color) -> bool:
+func _apply_tone(mi: MeshInstance3D, i: int, variant: int) -> void:
+	var mat = null
+	var mk = "orig_mat_%d" % i
+	if mi.has_meta(mk):
+		mat = mi.get_meta(mk)
+	else:
+		mat = mi.get_active_material(i)
+		if mat != null:
+			mi.set_meta(mk, mat)
+	if mat == null:
+		return
+	if not (mat is StandardMaterial3D):
+		return
+	var hint = String(mi.name).to_lower() + " " + String(mat.resource_name).to_lower()
+	var kind = ""
+	if hint.find("skin") >= 0 or hint.find("face") >= 0:
+		kind = "skin"
+	elif hint.find("hair") >= 0 or hint.find("beard") >= 0:
+		kind = "hair"
+	if kind == "":
+		return
+	var col = Color(1, 1, 1)
+	if kind == "skin":
+		col = SKIN_TONES[(variant * 3 + 1) % SKIN_TONES.size()]
+	else:
+		col = HAIR_COLORS[(variant * 2 + 2) % HAIR_COLORS.size()]
+	var key = _kit_key(mat, col, kind)
+	if not _kit_cache.has(key):
+		var dup = mat.duplicate() as StandardMaterial3D
+		if dup == null:
+			return
+		if kind == "hair":
+			dup.albedo_texture = null
+			dup.albedo_color = col
+			dup.roughness = 0.72
+		else:
+			if dup.albedo_texture != null:
+				dup.albedo_color = Color(col.r + (1.0 - col.r) * 0.45, col.g + (1.0 - col.g) * 0.45, col.b + (1.0 - col.b) * 0.45)
+			else:
+				dup.albedo_color = col
+			dup.roughness = 0.78
+		_kit_cache[key] = dup
+	mi.set_surface_override_material(i, _kit_cache[key])
+
+func retint_character(root: Node, kit: Color, shorts: Color, variant = -1) -> bool:
 	if DisplayServer.get_name() == "headless":
 		return false
 	var meshes: Array = []
@@ -364,6 +407,8 @@ func retint_character(root: Node, kit: Color, shorts: Color) -> bool:
 				mi.set_meta(mk, mat)
 			var role = _surface_role(mi, i)
 			if role == "":
+				if variant >= 0:
+					_apply_tone(mi, i, variant)
 				continue
 			var col = kit
 			if role == "shorts":
@@ -384,7 +429,7 @@ func retint_character(root: Node, kit: Color, shorts: Color) -> bool:
 			mi.set_surface_override_material(i, _kit_cache[key])
 	return shirt_done
 
-func spawn_character(char_idx: int, kit: Color, shorts: Color, height_scale: float) -> Dictionary:
+func spawn_character(char_idx: int, kit: Color, shorts: Color, height_scale: float, variant = -1) -> Dictionary:
 	var scn = char_scene(char_idx)
 	if scn == null:
 		return _fallback_character(kit, shorts)
@@ -396,7 +441,7 @@ func spawn_character(char_idx: int, kit: Color, shorts: Color, height_scale: flo
 	inst.scale = Vector3(height_scale, height_scale, height_scale)
 	var anim = find_anim_player(inst)
 	var skel = find_skeleton(inst)
-	retint_character(inst, kit, shorts)
+	retint_character(inst, kit, shorts, variant)
 	if anim != null:
 		anim.playback_default_blend_time = 0.12
 		for a in anim.get_animation_list():

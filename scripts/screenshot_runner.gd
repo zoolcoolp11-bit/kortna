@@ -3,6 +3,9 @@ extends Node
 # Enabled only with: godot --path . --rendering-driver opengl3 -- --screenshots
 # Inert in normal runs, headless smoke tests, autotest and Android exports.
 
+const FX = 20.0
+const FZ = 13.0
+
 var game = null
 var out_dir = "res://screenshots"
 var saved = []
@@ -113,9 +116,9 @@ func _run() -> void:
 	game.arena.goal_t = 0.0
 	game.arena.scorer = null
 	if striker != null:
-		striker.set_pose(Vector3(-1.25, 0.0, 0.2), PI * 0.5)
+		striker.set_pose(Vector3(-1.6, 0.0, 0.3), PI * 0.5)
 	if opp_striker != null:
-		opp_striker.set_pose(Vector3(1.9, 0.0, -0.9), -PI * 0.5)
+		opp_striker.set_pose(Vector3(2.4, 0.0, -1.0), -PI * 0.5)
 	game.arena._update_rings()
 	game.arena._update_ball_visuals(0.0)
 	_set_controls(true)
@@ -132,27 +135,27 @@ func _run() -> void:
 	game.arena.controlled = striker
 	game.arena.ball_owner = null
 	game.arena.ball_lock = 0.5
-	game.arena.ball_pos = Vector3(12.15, 1.02, 0.3)
-	game.arena.ball_vel = Vector3(15.5, 1.2, -0.5)
+	game.arena.ball_pos = Vector3(FX - 1.95, 1.05, 0.35)
+	game.arena.ball_vel = Vector3(17.0, 1.0, -0.4)
 	game.arena.score[0] = 1
 	game.arena.score[1] = 0
 	game.arena.time_left = 64.0
 	if striker != null:
-		var syaw = atan2(14.0 - 9.7, 0.1 - 0.85)
-		striker.set_pose(Vector3(9.7, 0.0, 0.85), syaw)
+		var syaw = atan2(FX - (FX - 4.6), 0.3 - 0.9)
+		striker.set_pose(Vector3(FX - 4.6, 0.0, 0.9), syaw)
 		striker.play_kick()
 		striker.set_physics_process(false)
 	var keeper = _player(1, 0)
 	if keeper != null:
-		keeper.set_pose(Vector3(13.2, 0.0, 0.25), atan2(12.15 - 13.2, 0.3 - 0.25))
+		keeper.set_pose(Vector3(FX - 0.85, 0.0, 0.3), atan2(FX - 1.95 - (FX - 0.85), 0.35 - 0.3))
 		keeper.set_physics_process(false)
 	var defender = _player(1, 1)
 	if defender != null:
-		defender.set_pose(Vector3(12.1, 0.0, 1.7), atan2(12.15 - 12.1, 0.3 - 1.7))
+		defender.set_pose(Vector3(FX - 2.1, 0.0, 2.0), atan2(FX - 1.95 - (FX - 2.1), 0.35 - 2.0))
 		defender.set_physics_process(false)
 	var mate = _player(0, 7)
 	if mate != null:
-		mate.set_pose(Vector3(10.9, 0.0, -1.9), PI * 0.5)
+		mate.set_pose(Vector3(FX - 3.3, 0.0, -2.2), PI * 0.5)
 	game.arena._update_rings()
 	game.arena._update_ball_visuals(0.0)
 	_set_controls(true)
@@ -171,30 +174,30 @@ func _run() -> void:
 	game.arena.controlled = scorer
 	game.arena.ball_owner = scorer
 	game.arena.ball_lock = 0.5
-	game.arena.ball_pos = Vector3(14.25, 0.55, 0.45)
+	game.arena.ball_pos = Vector3(FX + 0.25, 0.55, 0.45)
 	game.arena.ball_vel = Vector3(2.0, 0.0, 0.0)
 	game.arena.score[0] = 1
 	game.arena.score[1] = 0
 	game.arena.time_left = 52.0
 	game.arena.goal_t = 0.0
 	if scorer != null:
-		scorer.set_pose(Vector3(11.2, 0.0, 0.5), 0.0)
+		scorer.set_pose(Vector3(FX - 2.9, 0.0, 0.5), 0.0)
 	var mate1 = _player(0, 9)
 	if mate1 != null and mate1 != scorer:
-		mate1.set_pose(Vector3(12.2, 0.0, 2.3), 2.4)
+		mate1.set_pose(Vector3(FX - 1.9, 0.0, 2.3), 2.4)
 	var mate2 = _player(0, 8)
 	if mate2 != null and mate2 != scorer:
-		mate2.set_pose(Vector3(11.8, 0.0, -1.5), -2.4)
+		mate2.set_pose(Vector3(FX - 2.3, 0.0, -1.5), -2.4)
 	var mid = _player(0, 6)
 	if mid != null:
-		mid.set_pose(Vector3(12.2, 0.0, 1.0), 1.4)
+		mid.set_pose(Vector3(FX - 1.9, 0.0, 1.0), 1.4)
 	for p in game.arena.players:
 		if p == scorer or p == mate1 or p == mate2 or p == mid or p.is_keeper:
 			continue
 		if p.team == 1:
-			p.set_pose(Vector3(12.4 + float(p.idx % 3) * 0.5, 0.0, -3.2 - float(p.idx % 4) * 0.9), PI)
+			p.set_pose(Vector3(FX - 1.6 + float(p.idx % 3) * 0.5, 0.0, -3.2 - float(p.idx % 4) * 0.9), PI)
 		else:
-			p.set_pose(Vector3(8.2 - float(p.idx % 4) * 1.1, 0.0, -4.2 - float(p.idx % 3) * 0.9), PI * 0.5)
+			p.set_pose(Vector3(FX - 5.7 - float(p.idx % 4) * 1.1, 0.0, -4.2 - float(p.idx % 3) * 0.9), PI * 0.5)
 	game.arena._update_rings()
 	game.arena._update_ball_visuals(0.0)
 	_set_controls(true)

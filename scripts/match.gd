@@ -4,12 +4,12 @@ extends Node3D
 signal goal_scored(team)
 signal match_ended()
 
-const FX = 14.0
-const FZ = 9.0
-const GOAL_W = 2.2
-const GOAL_H = 2.0
-const WALL_Z = 10.1
-const WALL_X = 16.0
+const FX = 20.0
+const FZ = 13.0
+const GOAL_W = 2.6
+const GOAL_H = 2.2
+const WALL_Z = 14.4
+const WALL_X = 22.4
 const BALL_R = 0.11
 const MATCH_LEN = 120.0
 const TEAM_SIZE = 11
@@ -85,11 +85,15 @@ func setup(g) -> void:
 			if i == 0:
 				shirt = tdata["gk"]
 				shorts = Color(0.08, 0.09, 0.10)
-			f.setup(game, char_idx, shirt, shorts, i == 0, team, i)
+			f.setup(game, char_idx, shirt, shorts, i == 0, team, i, team * TEAM_SIZE + i)
+			f.bound_x = FX + 1.1
+			f.bound_z = FZ + 0.6
 			players.append(f)
 	referee = load("res://scripts/footballer.gd").new()
 	add_child(referee)
 	referee.setup(game, 5, Color(0.07, 0.07, 0.08), Color(0.07, 0.07, 0.08), false, 2, 0)
+	referee.bound_x = FX + 1.1
+	referee.bound_z = FZ + 0.6
 	apply_selection()
 
 func apply_selection() -> void:
@@ -179,7 +183,7 @@ func reset_match() -> void:
 		p.stamina = 100.0
 	controlled = center_forward(0)
 	if referee != null:
-		referee.set_pose(Vector3(-2.0, 0.0, 5.5), 0.0)
+		referee.set_pose(Vector3(-2.6, 0.0, 7.6), 0.0)
 	_update_rings()
 	_update_ball_visuals(0.0)
 
@@ -277,7 +281,7 @@ func update(delta: float) -> void:
 func _update_referee() -> void:
 	if referee == null:
 		return
-	var target = Vector3(clampf(ball_pos.x - 3.5, -12.5, 12.5), 0.0, clampf(ball_pos.z + 5.0, -8.0, 8.0))
+	var target = Vector3(clampf(ball_pos.x - 3.8, -(FX - 2.0), FX - 2.0), 0.0, clampf(ball_pos.z + 7.0, -(FZ - 1.2), FZ - 1.2))
 	var dir = target - referee.position
 	dir.y = 0.0
 	var d = dir.length()
@@ -316,10 +320,10 @@ func _ai_think(p, team_has: int, chasers) -> void:
 		return
 	var s = team_sign(p.team)
 	if p.is_keeper:
-		var kx = -FX * s + s * 0.85
-		var kz = clampf(ball_pos.z * 0.3, -1.2, 1.2)
+		var kx = -FX * s + s * 1.0
+		var kz = clampf(ball_pos.z * 0.3, -1.6, 1.6)
 		if p.team != team_has:
-			kz = clampf(ball_pos.z * 0.7, -2.0, 2.0)
+			kz = clampf(ball_pos.z * 0.7, -2.4, 2.4)
 		var tgt = Vector3(kx, 0, kz)
 		var dd = tgt - p.position
 		dd.y = 0.0
@@ -331,22 +335,22 @@ func _ai_think(p, team_has: int, chasers) -> void:
 		return
 	var opp_goal_x = FX * s
 	if ball_owner == p:
-		var aim = Vector3(opp_goal_x, 0, clampf(p.position.z * 0.5, -1.5, 1.5))
+		var aim = Vector3(opp_goal_x, 0, clampf(p.position.z * 0.5, -2.0, 2.0))
 		var dir = aim - p.position
 		dir.y = 0.0
 		var dist_goal = absf(opp_goal_x - p.position.x)
 		if dir.length() > 0.1:
 			p.move_dir = dir.normalized()
-		p.sprinting = dist_goal > 7.0 and p.stamina > 5.0
+		p.sprinting = dist_goal > 9.0 and p.stamina > 5.0
 		if p.decide_t <= 0.0:
-			if dist_goal < 10.0 and absf(p.position.z) < 5.2 and randf() < 0.32:
-				var tz = clampf(-p.position.z * 0.25, -1.7, 1.7)
-				shoot_ai(p, Vector3(opp_goal_x, 0.95, tz))
+			if dist_goal < 14.0 and absf(p.position.z) < 7.2 and randf() < 0.34:
+				var tz = clampf(-p.position.z * 0.28, -2.0, 2.0)
+				shoot_ai(p, Vector3(opp_goal_x, 1.05, tz))
 				p.decide_t = 1.3
 				return
 			var pressed = false
 			for o in players:
-				if o.team != p.team and o.position.distance_to(p.position) < 1.7:
+				if o.team != p.team and o.position.distance_to(p.position) < 1.9:
 					pressed = true
 					break
 			if pressed and randf() < 0.55:
@@ -389,7 +393,7 @@ func _ai_think(p, team_has: int, chasers) -> void:
 		if chase:
 			p.sprinting = p.stamina > 5.0
 		else:
-			p.sprinting = dist > 6.5 and p.stamina > 12.0
+			p.sprinting = dist > 8.5 and p.stamina > 12.0
 	else:
 		p.move_dir = Vector3.ZERO
 		if not chase:
@@ -404,7 +408,7 @@ func shoot_ai(p, target: Vector3) -> void:
 	if dir.length() < 0.2:
 		dir = Vector3(team_sign(p.team), 0, 0)
 	dir = dir.normalized()
-	kick_ball(p, dir, randf_range(17.0, 21.5), randf_range(2.0, 4.0))
+	kick_ball(p, dir, randf_range(20.0, 26.0), randf_range(2.4, 4.6))
 
 func pass_ai(p) -> bool:
 	var s = team_sign(p.team)
@@ -415,7 +419,7 @@ func pass_ai(p) -> bool:
 			continue
 		var dx = (q.position.x - p.position.x) * s
 		var dist = q.position.distance_to(p.position)
-		if dist < 2.2 or dist > 24.0:
+		if dist < 2.4 or dist > 30.0:
 			continue
 		var sc = dx * 1.15 - absf(q.position.z) * 0.1 - dist * 0.06
 		if sc > best_sc:
@@ -423,14 +427,14 @@ func pass_ai(p) -> bool:
 			best = q
 	if best == null:
 		return false
-	var target = best.position + Vector3(s * 1.8, 0, 0)
+	var target = best.position + Vector3(s * 2.0, 0, 0)
 	var dir = target - p.position
 	dir.y = 0.0
 	var dist2 = dir.length()
 	if dist2 < 0.6:
 		return false
 	dir = dir.normalized()
-	kick_ball(p, dir, clampf(9.5 + dist2 * 0.8, 9.5, 20.0), 1.0 + dist2 * 0.08)
+	kick_ball(p, dir, clampf(11.0 + dist2 * 0.85, 11.0, 24.0), 1.2 + dist2 * 0.09)
 	return true
 
 func kick_ball(f, dir: Vector3, speed: float, loft: float) -> void:
@@ -445,12 +449,12 @@ func kick_ball(f, dir: Vector3, speed: float, loft: float) -> void:
 	ball_lock = 0.4
 	keeper_hold = 0.0
 	f.play_kick()
-	game.play_sfx("kick" if speed > 11.0 else "pass", -3.0, randf_range(0.92, 1.08))
+	game.play_sfx("kick" if speed > 13.0 else "pass", -3.0, randf_range(0.92, 1.08))
 
 func keeper_clears(f) -> void:
 	var s = team_sign(f.team)
 	var dir = Vector3(s, 0.0, randf_range(-0.45, 0.45)).normalized()
-	kick_ball(f, dir, 19.0, 5.5)
+	kick_ball(f, dir, 24.0, 6.0)
 
 func human_shoot(power: float) -> void:
 	var f = controlled
@@ -458,23 +462,23 @@ func human_shoot(power: float) -> void:
 		return
 	var s = team_sign(f.team)
 	var gx = FX * s
-	var target_z = clampf(-f.position.z * 0.3, -1.7, 1.7)
-	if absf(f.position.z) < 1.0:
-		target_z = 1.35 if randf() < 0.5 else -1.35
-	var target = Vector3(gx, 0.95, target_z)
+	var target_z = clampf(-f.position.z * 0.3, -2.0, 2.0)
+	if absf(f.position.z) < 1.3:
+		target_z = 1.6 if randf() < 0.5 else -1.6
+	var target = Vector3(gx, 1.05, target_z)
 	var dir = target - f.position
 	dir.y = 0.0
 	if dir.length() < 0.2:
 		dir = Vector3(s, 0, 0)
 	dir = dir.normalized()
-	var near = ball_owner == f or f.position.distance_to(Vector3(ball_pos.x, 0.0, ball_pos.z)) < 1.7
+	var near = ball_owner == f or f.position.distance_to(Vector3(ball_pos.x, 0.0, ball_pos.z)) < 1.9
 	if near and ball_owner != f and ball_owner != null and ball_owner.team != f.team:
 		if randf() < 0.6:
 			ball_owner = null
-		kick_ball(f, dir, 10.0 + power * 6.0, 1.0)
+		kick_ball(f, dir, 12.0 + power * 6.0, 1.0)
 		return
 	if near:
-		kick_ball(f, dir, 16.5 + power * 8.5, 2.2 + power * 2.6)
+		kick_ball(f, dir, 19.0 + power * 9.0, 2.4 + power * 2.6)
 		game.play_sfx("kick", -1.0, 0.95)
 		game.cam_shake(0.10)
 	else:
@@ -485,7 +489,7 @@ func human_pass() -> void:
 	var f = controlled
 	if f == null or phase != "playing":
 		return
-	if ball_owner != f and f.position.distance_to(Vector3(ball_pos.x, 0.0, ball_pos.z)) > 1.5:
+	if ball_owner != f and f.position.distance_to(Vector3(ball_pos.x, 0.0, ball_pos.z)) > 1.7:
 		return
 	var best = null
 	var best_sc = -999.0
@@ -495,7 +499,7 @@ func human_pass() -> void:
 			continue
 		var dx = (p.position.x - f.position.x) * s
 		var dist = p.position.distance_to(f.position)
-		if dist < 2.0 or dist > 22.0:
+		if dist < 2.2 or dist > 28.0:
 			continue
 		var sc = dx * 1.2 - absf(p.position.z) * 0.12 - dist * 0.08
 		if sc > best_sc:
@@ -503,20 +507,20 @@ func human_pass() -> void:
 			best = p
 	if best == null:
 		return
-	var target = best.position + Vector3(s * 1.8, 0, 0)
+	var target = best.position + Vector3(s * 2.0, 0, 0)
 	var dir = target - f.position
 	dir.y = 0.0
 	var dist2 = dir.length()
 	if dist2 < 0.5:
 		return
 	dir = dir.normalized()
-	kick_ball(f, dir, clampf(9.0 + dist2 * 0.85, 9.0, 20.0), 1.0 + dist2 * 0.08)
+	kick_ball(f, dir, clampf(10.5 + dist2 * 0.9, 10.5, 24.0), 1.2 + dist2 * 0.08)
 
 func human_through() -> void:
 	var f = controlled
 	if f == null or phase != "playing":
 		return
-	if ball_owner != f and f.position.distance_to(Vector3(ball_pos.x, 0.0, ball_pos.z)) > 1.6:
+	if ball_owner != f and f.position.distance_to(Vector3(ball_pos.x, 0.0, ball_pos.z)) > 1.8:
 		return
 	var s = team_sign(f.team)
 	var best = null
@@ -528,7 +532,7 @@ func human_through() -> void:
 		if dx < 0.5:
 			continue
 		var dist = p.position.distance_to(f.position)
-		if dist > 28.0:
+		if dist > 34.0:
 			continue
 		var sc = dx * 1.35 - absf(p.position.z) * 0.08
 		if String(p.role) == "FWD":
@@ -536,16 +540,16 @@ func human_through() -> void:
 		if sc > best_sc:
 			best_sc = sc
 			best = p
-	var target = Vector3(f.position.x + s * 18.0, 0.0, clampf(f.position.z * 0.4, -3.0, 3.0))
+	var target = Vector3(f.position.x + s * 24.0, 0.0, clampf(f.position.z * 0.4, -4.0, 4.0))
 	if best != null:
-		target = Vector3(best.position.x + s * 4.5, 0.0, best.position.z * 0.8)
+		target = Vector3(best.position.x + s * 5.5, 0.0, best.position.z * 0.8)
 	var dir = target - f.position
 	dir.y = 0.0
 	if dir.length() < 0.5:
 		dir = Vector3(s, 0.0, 0.0)
 	dir = dir.normalized()
 	var dist2 = f.position.distance_to(target)
-	kick_ball(f, dir, clampf(19.0 + dist2 * 0.25, 19.0, 25.5), 5.0 + clampf(dist2 * 0.07, 0.0, 1.6))
+	kick_ball(f, dir, clampf(22.0 + dist2 * 0.25, 22.0, 30.0), 5.0 + clampf(dist2 * 0.07, 0.0, 1.8))
 	game.play_sfx("kick", -2.0, 0.9)
 	game.cam_shake(0.06)
 
@@ -576,7 +580,7 @@ func _update_ball(delta: float) -> void:
 		var nearest = null
 		var nd = 999.0
 		for p in players:
-			if p.is_keeper and absf(p.position.x) < 10.0:
+			if p.is_keeper and absf(p.position.x) < FX * 0.72:
 				continue
 			if p.stun_t > 0.2:
 				continue
@@ -612,7 +616,7 @@ func _update_ball_physics(delta: float) -> void:
 	if absf(ball_pos.x) > WALL_X - BALL_R and not in_mouth:
 		ball_pos.x = signf(ball_pos.x) * (WALL_X - BALL_R)
 		ball_vel.x = -ball_vel.x * 0.62
-	var net_x = FX + 1.5
+	var net_x = FX + 1.6
 	if absf(ball_pos.x) > net_x and in_mouth:
 		ball_pos.x = signf(ball_pos.x) * net_x
 		ball_vel.x = -ball_vel.x * 0.12
@@ -626,7 +630,7 @@ func _update_ball_physics(delta: float) -> void:
 				var dx = ball_pos.x - px
 				var dz = ball_pos.z - pz
 				var dd = sqrt(dx * dx + dz * dz)
-				var rr = BALL_R + 0.06
+				var rr = BALL_R + 0.07
 				if dd < rr and dd > 0.0001:
 					var nx = dx / dd
 					var nz = dz / dd
@@ -659,7 +663,7 @@ func _check_steal(delta: float) -> void:
 		if p.stun_t > 0.0:
 			continue
 		var d = p.position.distance_to(holder.position)
-		if d < 0.95:
+		if d < 1.05:
 			var chance = 1.8 * delta
 			if p.is_human:
 				chance = 1.4 * delta
@@ -702,7 +706,7 @@ func _on_goal(team: int) -> void:
 	for p in players:
 		p.move_dir = Vector3.ZERO
 		p.sprinting = false
-		if p.team == team and p != scorer and p.position.distance_to(ball_pos) < 10.0:
+		if p.team == team and p != scorer and p.position.distance_to(ball_pos) < 13.0:
 			p.celebrate_t = 2.2
 	if scorer != null:
 		scorer.celebrate_t = 2.6

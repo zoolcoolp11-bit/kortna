@@ -1,18 +1,21 @@
 extends Node
-# Kortna broadcast camera controller.
-# Attached to the main game node by stadium.gd. Drives the Camera3D for every
-# state (menu orbit, intro swoop, play broadcast view, goal close-up) and
-# exposes explicit one-frame shot placements for the CI screenshot runner.
+# Kortna broadcast camera controller: low side-on slant that follows the ball.
+# Drives the Camera3D for every state and exposes explicit one-frame shot
+# placements for the CI screenshot runner.
 
 var game = null
 var arena = null
-var _pos = Vector3(0.0, 25.0, 31.0)
-var _look = Vector3(0.0, 0.5, 0.0)
+var _pos = Vector3(0.0, 14.5, 33.5)
+var _look = Vector3(0.0, 4.2, -2.0)
 var _ang = 0.0
 var _diag_done = false
 var _diag_frames = 0
 
-const PLAY_FOV = 38.0
+const PLAY_FOV = 42.0
+const CAM_Y = 14.5
+const CAM_Z = 33.5
+const LOOK_Y = 4.2
+const LOOK_Z = -2.0
 
 func _ready() -> void:
 	game = get_parent()
@@ -54,9 +57,9 @@ func play_targets() -> Array:
 	var bx = 0.0
 	if arena != null:
 		bx = float(arena.ball_pos.x)
-	var cx = clampf(bx * 0.14, -2.5, 2.5)
-	var lx = clampf(bx * 0.30, -3.5, 3.5)
-	return [Vector3(cx, 25.0, 31.0), Vector3(lx, 0.4, 0.0)]
+	var cx = clampf(bx * 0.20, -4.5, 4.5)
+	var lx = clampf(bx * 0.40, -6.5, 6.5)
+	return [Vector3(cx, CAM_Y, CAM_Z), Vector3(lx, LOOK_Y, LOOK_Z)]
 
 func goal_targets() -> Array:
 	var c = Vector3(0.0, 0.0, 0.0)
@@ -65,9 +68,9 @@ func goal_targets() -> Array:
 			c = arena.scorer.position
 		else:
 			c = arena.ball_pos
-	var cam_x = clampf(c.x - 2.5, -10.5, 10.5)
-	var cam_z = clampf(c.z + 8.5, 4.0, 12.5)
-	return [Vector3(cam_x, 6.6, cam_z), Vector3(clampf(c.x, -13.0, 13.0), 1.1, clampf(c.z, -9.0, 9.0))]
+	var cam_x = clampf(c.x - 2.8, -15.0, 15.0)
+	var cam_z = clampf(c.z + 9.0, 4.5, 12.5)
+	return [Vector3(cam_x, 6.4, cam_z), Vector3(clampf(c.x, -18.0, 18.0), 1.1, clampf(c.z, -12.0, 12.0))]
 
 func _play_smooth(delta: float) -> void:
 	var t = play_targets()
@@ -84,18 +87,18 @@ func _goal_smooth(delta: float) -> void:
 	_apply(_pos, _look, 42.0)
 
 func _orbit() -> void:
-	var r = 35.0
+	var r = 48.0
 	var px = cos(_ang * 0.07) * r
 	var pz = sin(_ang * 0.07) * r * 0.8
-	var py = 23.0 + sin(_ang * 0.16) * 1.0
-	_apply(Vector3(px, py, pz), Vector3(0.0, 2.0, 0.0), 46.0)
+	var py = 24.0 + sin(_ang * 0.16) * 1.2
+	_apply(Vector3(px, py, pz), Vector3(0.0, 2.5, 0.0), 46.0)
 
 func _intro() -> void:
 	var st = float(game.state_t)
 	var k = clampf(st / 2.0, 0.0, 1.0)
 	var e = k * k * (3.0 - 2.0 * k)
-	var p0 = Vector3(0.0, 30.0, 36.0)
-	var l0 = Vector3(0.0, 0.0, 0.0)
+	var p0 = Vector3(0.0, 21.0, 48.0)
+	var l0 = Vector3(0.0, 2.0, 0.0)
 	var t = play_targets()
 	_pos = p0.lerp(t[0], e)
 	_look = l0.lerp(t[1], e)
@@ -103,7 +106,7 @@ func _intro() -> void:
 
 func shot(which: String) -> void:
 	if which == "menu":
-		_apply(Vector3(26.0, 17.0, 27.0), Vector3(0.0, 3.0, 0.0), 46.0)
+		_apply(Vector3(36.0, 19.0, 36.0), Vector3(0.0, 2.5, 0.0), 46.0)
 	elif which == "play":
 		var t = play_targets()
 		_pos = t[0]
@@ -115,7 +118,7 @@ func shot(which: String) -> void:
 		_look = g[1]
 		_apply(_pos, _look, 42.0)
 	elif which == "result":
-		_apply(Vector3(0.0, 26.0, 32.0), Vector3(0.0, 0.5, 0.0), 40.0)
+		_apply(Vector3(0.0, 24.0, 38.0), Vector3(0.0, 3.0, 0.0), 42.0)
 
 # ---------- diagnostics (printed into the CI log) ----------
 
@@ -156,23 +159,6 @@ func _diag_node(n: Node) -> void:
 					var sm = base as StandardMaterial3D
 					if sm.albedo_texture != null:
 						tx = String(sm.albedo_texture.resource_path)
-			var met = [0.0, 0.0, 0.0, 0]
-			if mi.mesh != null and mi.mesh is ArrayMesh:
-				var arr = mi.mesh.surface_get_arrays(i)
-				if arr != null and arr.size() > 0:
-					var vs = arr[Mesh.ARRAY_VERTEX]
-					if vs != null and vs.size() > 0:
-						var sum_y = 0.0
-						var lo = 999.0
-						var hi = -999.0
-						for k in range(vs.size()):
-							var y = float(vs[k].y)
-							sum_y += y
-							if y < lo:
-								lo = y
-							if y > hi:
-								hi = y
-						met = [sum_y / float(vs.size()), lo, hi, vs.size()]
-			print("MATDIAG   s", i, " name=[", nm, "] tex=[", tx, "] n=", int(met[3]), " yavg=", snappedf(float(met[0]), 0.01), " ylo=", snappedf(float(met[1]), 0.01), " yhi=", snappedf(float(met[2]), 0.01))
+			print("MATDIAG   s", i, " name=[", nm, "] tex=[", tx, "]")
 	for c in n.get_children():
 		_diag_node(c)

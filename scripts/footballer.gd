@@ -14,12 +14,14 @@ var marker_color = Color(1.0, 0.85, 0.25)
 
 var move_dir = Vector3.ZERO
 var sprinting = false
-var base_speed = 4.7
-var sprint_speed = 7.0
+var base_speed = 5.4
+var sprint_speed = 8.0
 var stamina = 100.0
 var velocity = Vector3.ZERO
 var facing = 0.0
 var model_scale = 0.98
+var bound_x = 21.1
+var bound_z = 13.6
 
 var anim: AnimationPlayer = null
 var skeleton: Skeleton3D = null
@@ -38,17 +40,28 @@ var run_phase = 0.0
 
 var ring: MeshInstance3D = null
 var marker: MeshInstance3D = null
+var number_label: Label3D = null
 
-func setup(game_ref, char_idx: int, kit: Color, shorts: Color, keeper_flag: bool, team_id: int, index: int) -> void:
+func setup(game_ref, char_idx: int, kit: Color, shorts: Color, keeper_flag: bool, team_id: int, index: int, variant = -1) -> void:
 	game = game_ref
 	team = team_id
 	idx = index
 	is_keeper = keeper_flag
 	team_color = kit
 	if is_keeper:
-		base_speed = 3.8
-		sprint_speed = 4.9
-	var info = game.models.spawn_character(char_idx, kit, shorts, model_scale)
+		base_speed = 4.4
+		sprint_speed = 5.6
+	else:
+		base_speed = 5.4
+		sprint_speed = 8.0
+	if variant < 0:
+		variant = team_id * 11 + index
+	if team_id < 2:
+		var hv = float((index * 5 + team_id * 4) % 10)
+		model_scale = 0.94 + 0.09 * hv / 9.0
+	else:
+		model_scale = 0.98
+	var info = game.models.spawn_character(char_idx, kit, shorts, model_scale, variant)
 	rig = info["root"]
 	add_child(rig)
 	anim = info.get("anim", null)
@@ -62,17 +75,36 @@ func setup(game_ref, char_idx: int, kit: Color, shorts: Color, keeper_flag: bool
 	_add_ring()
 	_add_marker()
 	_add_blob_shadow()
+	_add_number(index)
+
+func _add_number(num: int) -> void:
+	if team >= 2:
+		return
+	var lb = Label3D.new()
+	lb.text = str(num + 1)
+	lb.font = game.ui_font
+	lb.font_size = 72
+	lb.pixel_size = 0.0072
+	lb.modulate = Color(1.0, 1.0, 1.0)
+	lb.outline_size = 16
+	lb.outline_modulate = Color(0.03, 0.03, 0.04, 0.95)
+	lb.shaded = false
+	lb.double_sided = false
+	lb.position = Vector3(0.0, 1.33 * model_scale, -0.205)
+	lb.rotation.y = PI
+	number_label = lb
+	add_child(lb)
 
 func _add_blob_shadow() -> void:
 	var sh = MeshInstance3D.new()
 	var sq = QuadMesh.new()
-	sq.size = Vector2(0.95, 0.95)
+	sq.size = Vector2(1.15, 1.15)
 	sh.mesh = sq
 	var sm = StandardMaterial3D.new()
 	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	sm.albedo_texture = game.models.gen_texture("glow")
-	sm.albedo_color = Color(0.0, 0.0, 0.0, 0.40)
+	sm.albedo_color = Color(0.0, 0.0, 0.0, 0.42)
 	sh.material_override = sm
 	sh.rotation.x = -PI * 0.5
 	sh.position.y = 0.02
@@ -89,7 +121,7 @@ func set_kit(kit: Color, shorts: Color) -> void:
 func _add_ring() -> void:
 	ring = MeshInstance3D.new()
 	var qm = QuadMesh.new()
-	qm.size = Vector2(1.7, 1.7)
+	qm.size = Vector2(1.9, 1.9)
 	ring.mesh = qm
 	var rmat = StandardMaterial3D.new()
 	rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -241,8 +273,8 @@ func _physics_process(delta: float) -> void:
 	var desired = dir * spd_target
 	velocity = velocity.move_toward(desired, 34.0 * delta)
 	position += velocity * delta
-	position.x = clampf(position.x, -15.1, 15.1)
-	position.z = clampf(position.z, -9.6, 9.6)
+	position.x = clampf(position.x, -bound_x, bound_x)
+	position.z = clampf(position.z, -bound_z, bound_z)
 	position.y = 0.0
 	var spd = velocity.length()
 	if moving:
@@ -299,8 +331,8 @@ func _physics_process(delta: float) -> void:
 			_swing("leg_r", -sin(run_phase) * 0.15, 0.0)
 		elif kick_t > 0.0:
 			rig.position.y = 0.0
-			var k = 1.0 - clampf(kick_t / 0.42, 0.0, 1.0)
-			var sw = sin(k * PI) * 1.25
+			var k2 = 1.0 - clampf(kick_t / 0.42, 0.0, 1.0)
+			var sw = sin(k2 * PI) * 1.25
 			_swing("leg_r", -sw, 0.0)
 			_swing("leg_l", sw * 0.25, 0.0)
 			_swing("arm_l", sw * 0.5, 0.0)
