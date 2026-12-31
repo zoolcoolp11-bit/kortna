@@ -1,6 +1,6 @@
 extends Node3D
-# Builds the night stadium: pitch, lines, goals with nets, stands + crowd,
-# floodlights, ad boards, scoreboard, sky, city silhouettes, palms, water tower.
+# Builds the big night stadium: pitch, lines, goals, packed stands all round,
+# floodlight towers, LED boards, scoreboard, sky and city skyline.
 
 const FX = 14.0
 const FZ = 9.0
@@ -25,14 +25,18 @@ func build(g) -> void:
 	models = game.models
 	_build_env()
 	_build_sky()
-	_build_pitch()
+	_build_ground()
 	_build_lines()
 	_build_goals()
 	_build_boards()
 	_build_stands()
 	_build_floodlights()
 	_build_scoreboard()
-	_build_surroundings()
+	_build_city()
+	fans_root = Node3D.new()
+	extra_root = Node3D.new()
+	add_child(fans_root)
+	add_child(extra_root)
 
 func ar_digits(n: int) -> String:
 	var s = str(n)
@@ -53,24 +57,24 @@ func _build_env() -> void:
 	env.background_color = Color(0.008, 0.012, 0.035)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.42, 0.50, 0.72)
-	env.ambient_light_energy = 0.5
+	env.ambient_light_energy = 0.55
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.tonemap_exposure = 1.0
 	we.environment = env
 	add_child(we)
 	moon = DirectionalLight3D.new()
 	moon.light_color = Color(0.62, 0.72, 1.0)
-	moon.light_energy = 0.5
+	moon.light_energy = 0.45
 	moon.rotation_degrees = Vector3(-58, 35, 0)
 	moon.shadow_enabled = true
-	moon.directional_shadow_max_distance = 45.0
+	moon.directional_shadow_max_distance = 55.0
 	add_child(moon)
 
 func _build_sky() -> void:
 	var mi = MeshInstance3D.new()
 	var sm = SphereMesh.new()
-	sm.radius = 150.0
-	sm.height = 300.0
+	sm.radius = 170.0
+	sm.height = 340.0
 	sm.radial_segments = 32
 	sm.rings = 16
 	mi.mesh = sm
@@ -82,7 +86,7 @@ func _build_sky() -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 
-func _build_pitch() -> void:
+func _build_ground() -> void:
 	var mi = MeshInstance3D.new()
 	var pm = PlaneMesh.new()
 	pm.size = Vector2(34.0, 23.0)
@@ -91,10 +95,11 @@ func _build_pitch() -> void:
 	add_child(mi)
 	var apron = MeshInstance3D.new()
 	var am = PlaneMesh.new()
-	am.size = Vector2(120.0, 120.0)
+	am.size = Vector2(170.0, 170.0)
 	apron.mesh = am
-	apron.material_override = models.pbr("asphalt", Color(0.10, 0.11, 0.13), 0.95, true, 0.15)
-	apron.position.y = -0.03
+	apron.material_override = models.pbr("asphalt", Color(0.055, 0.06, 0.075), 0.96, true, 0.3)
+	apron.position.y = -0.04
+	apron.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(apron)
 
 func _add_box(size: Vector3, pos: Vector3, mat, parent = null, no_shadow = false) -> MeshInstance3D:
@@ -118,7 +123,7 @@ func _build_lines() -> void:
 	lm.roughness = 0.8
 	lm.emission_enabled = true
 	lm.emission = Color(0.85, 0.9, 0.95)
-	lm.emission_energy_multiplier = 0.35
+	lm.emission_energy_multiplier = 0.25
 	var y = 0.015
 	var w = 0.12
 	_add_box(Vector3(FX * 2.0 + w, 0.02, w), Vector3(0, y, FZ), lm, null, true)
@@ -242,167 +247,157 @@ func _add_label(text: String, pos: Vector3, rot_y: float, px: float) -> Label3D:
 
 func _build_boards() -> void:
 	var texts = ["كورتنا", "Stikzo", "ونسة", "يلا كورة", "السوداني الأصيل", "حكايتنا"]
-	var colors = [Color(0.08, 0.16, 0.38), Color(0.45, 0.08, 0.10), Color(0.08, 0.32, 0.22), Color(0.35, 0.26, 0.06)]
+	var colors = [Color(0.05, 0.11, 0.28), Color(0.30, 0.05, 0.07), Color(0.05, 0.22, 0.15), Color(0.24, 0.18, 0.04)]
 	for sz in [-1.0, 1.0]:
 		var s = float(sz)
-		for i in range(5):
-			var x = -12.0 + 6.0 * float(i)
-			_add_box(Vector3(5.85, 0.9, 0.12), Vector3(x, 0.45, WALL_Z * s), models.color_mat(colors[i % colors.size()], 0.7))
-			_add_label(texts[i % texts.size()], Vector3(x, 0.48, (WALL_Z - 0.09) * s), PI if s > 0.0 else 0.0, 0.30)
+		for i in range(6):
+			var x = -13.0 + 5.2 * float(i)
+			_add_box(Vector3(5.05, 0.85, 0.12), Vector3(x, 0.43, WALL_Z * s), models.color_mat(colors[i % colors.size()], 0.7))
+			_add_label(texts[i % texts.size()], Vector3(x, 0.46, (WALL_Z - 0.08) * s), PI if s > 0.0 else 0.0, 0.26)
 	for sx in [-1.0, 1.0]:
 		var s2 = float(sx)
 		for i in range(3):
 			var z = -6.0 + 6.0 * float(i)
-			_add_box(Vector3(0.12, 0.9, 5.7), Vector3(WALL_X * s2, 0.45, z), models.color_mat(colors[(i + 1) % colors.size()], 0.7))
+			_add_box(Vector3(0.12, 0.85, 5.7), Vector3(WALL_X * s2, 0.43, z), models.color_mat(colors[(i + 1) % colors.size()], 0.7))
 			var ry = -PI * 0.5 if s2 > 0.0 else PI * 0.5
-			_add_label(texts[(i + 2) % texts.size()], Vector3((WALL_X - 0.09) * s2, 0.48, z), ry, 0.30)
+			_add_label(texts[(i + 2) % texts.size()], Vector3((WALL_X - 0.08) * s2, 0.46, z), ry, 0.26)
 
 func _build_stands() -> void:
-	var step_mat = models.pbr("paving", Color(0.22, 0.23, 0.26), 0.92, true, 0.35)
-	var wall_mat = models.pbr("plaster", Color(0.26, 0.24, 0.22), 0.92, true, 0.25)
-	var rows = 6
+	var step_mat = models.pbr("paving", Color(0.16, 0.17, 0.19), 0.92, true, 0.55)
+	var wall_mat = models.pbr("plaster", Color(0.12, 0.12, 0.14), 0.94, true, 0.35)
+	var roof_mat = models.color_mat(Color(0.08, 0.09, 0.11), 0.7, 0.2)
+	var rows = 10
+	var depth = 0.88
+	var rh = 0.74
+	var z0 = WALL_Z + 1.25
+	var x0 = WALL_X + 1.3
+	# long sides
 	for sz in [-1.0, 1.0]:
 		var s = float(sz)
 		for i in range(rows):
-			var z = (WALL_Z + 1.1 + float(i) * 1.12) * s
-			var ty = 0.5 + float(i) * 0.62
-			_add_box(Vector3(33.0, 0.62, 1.18), Vector3(0, ty, z), step_mat)
+			var z = (z0 + float(i) * depth) * s
+			var ty = 0.37 + float(i) * rh
+			_add_box(Vector3(52.0, rh, depth + 0.08), Vector3(0, ty, z), step_mat, null, true)
 			var q = MeshInstance3D.new()
 			var qm = QuadMesh.new()
-			qm.size = Vector2(32.6, 1.1)
+			qm.size = Vector2(51.6, 1.5)
 			q.mesh = qm
-			q.material_override = models.crowd_material(9.0)
-			q.position = Vector3(0, ty + 0.31 + 0.56, z - 0.36 * s)
-			q.rotation.y = 0.0 if s < 0.0 else PI
+			q.material_override = models.crowd_material(13.0)
+			q.position = Vector3(0, ty + 0.34 + 0.55, z - 0.48 * s)
+			q.rotation.y = PI if s > 0.0 else 0.0
 			q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(q)
-		var bz = (WALL_Z + 1.1 + float(rows) * 1.12 + 0.5) * s
-		_add_box(Vector3(34.0, 7.0, 0.5), Vector3(0, 3.5, bz), wall_mat)
-		_add_box(Vector3(34.0, 0.25, 8.2), Vector3(0, 7.2, (WALL_Z + 1.1 + 6.0 * 1.12 * 0.5) * s), models.color_mat(Color(0.07, 0.08, 0.10), 0.8))
+		var bz = (z0 + float(rows) * depth + 0.4) * s
+		_add_box(Vector3(53.0, 10.0, 0.7), Vector3(0, 5.0, bz), wall_mat, null, true)
+		_add_box(Vector3(53.0, 0.35, 5.0), Vector3(0, 10.5, (bz - 1.6 * s)), roof_mat, null, true)
+	# short sides
 	for sx in [-1.0, 1.0]:
 		var s2 = float(sx)
-		for i in range(4):
-			var x = (WALL_X + 0.9 + float(i) * 1.12) * s2
-			var ty2 = 0.5 + float(i) * 0.62
-			_add_box(Vector3(1.18, 0.62, 17.0), Vector3(x, ty2, 0), step_mat)
+		for i in range(rows):
+			var x = (x0 + float(i) * depth) * s2
+			var ty2 = 0.37 + float(i) * rh
+			_add_box(Vector3(depth + 0.08, rh, 27.0), Vector3(x, ty2, 0), step_mat, null, true)
 			var q2 = MeshInstance3D.new()
 			var qm2 = QuadMesh.new()
-			qm2.size = Vector2(16.6, 1.1)
+			qm2.size = Vector2(26.6, 1.5)
 			q2.mesh = qm2
-			q2.material_override = models.crowd_material(5.0)
-			q2.position = Vector3(x - 0.36 * s2, ty2 + 0.31 + 0.56, 0)
+			q2.material_override = models.crowd_material(6.8)
+			q2.position = Vector3(x - 0.48 * s2, ty2 + 0.34 + 0.55, 0)
 			q2.rotation.y = -PI * 0.5 if s2 > 0.0 else PI * 0.5
 			q2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(q2)
-		var bx2 = (WALL_X + 0.9 + 4.0 * 1.12 + 0.5) * s2
-		_add_box(Vector3(0.5, 5.5, 18.0), Vector3(bx2, 2.75, 0), wall_mat)
-	fans_root = Node3D.new()
-	extra_root = Node3D.new()
-	add_child(fans_root)
-	add_child(extra_root)
-	var rng = RandomNumberGenerator.new()
-	rng.seed = 2026
-	var placed = 0
-	var tries = 0
-	while placed < 4 and tries < 40:
-		tries += 1
-		var sz2 = -1.0 if placed % 2 == 0 else 1.0
-		var row = rng.randi() % 3
-		var fx = rng.randf_range(-14.0, 14.0)
-		var fz = (WALL_Z + 1.1 + float(row) * 1.12) * sz2
-		var fy = 0.5 + float(row) * 0.62 + 0.31
-		var idx = 8 + (placed % 4)
-		var fan = models.spawn_fan(idx)
-		if fan == null:
-			break
-		fan.position = Vector3(fx, fy, fz)
-		fan.rotation.y = 0.0 if sz2 < 0.0 else PI
-		fans_root.add_child(fan)
-		placed += 1
-	var sign_lb = _add_label("كورتنا", Vector3(0, 9.6, WALL_Z + 4.15), PI, 0.022)
-	sign_lb.modulate = Color(1.0, 0.85, 0.45)
+		var bx2 = (x0 + float(rows) * depth + 0.4) * s2
+		_add_box(Vector3(0.7, 10.0, 27.4), Vector3(bx2, 5.0, 0), wall_mat, null, true)
+		_add_box(Vector3(5.0, 0.35, 27.4), Vector3(bx2 - 1.6 * s2, 10.5, 0), roof_mat, null, true)
+	# front advertising rail walls around pitch
+	for sz in [-1.0, 1.0]:
+		_add_box(Vector3(40.0, 0.65, 0.25), Vector3(0, 0.33, (WALL_Z + 0.9) * float(sz)), wall_mat, null, true)
+	for sx in [-1.0, 1.0]:
+		_add_box(Vector3(0.25, 0.65, 23.0), Vector3((WALL_X + 0.9) * float(sx), 0.33, 0), wall_mat, null, true)
 
 func _build_floodlights() -> void:
-	var pole_mat = models.color_mat(Color(0.14, 0.15, 0.18), 0.55, 0.6)
-	var lamp_mat = models.glow_mat(Color(1.0, 0.95, 0.82), 4.0)
-	var positions = [Vector3(18.0, 0, 12.2), Vector3(-18.0, 0, 12.2), Vector3(18.0, 0, -12.2), Vector3(-18.0, 0, -12.2)]
+	var pole_mat = models.color_mat(Color(0.12, 0.13, 0.16), 0.55, 0.6)
+	var lamp_mat = models.glow_mat(Color(1.0, 0.96, 0.85), 5.0)
+	var positions = [Vector3(22.0, 0, 17.0), Vector3(-22.0, 0, 17.0), Vector3(22.0, 0, -17.0), Vector3(-22.0, 0, -17.0)]
 	for p in positions:
 		var base: Vector3 = p
 		var pc = CylinderMesh.new()
-		pc.top_radius = 0.16
-		pc.bottom_radius = 0.26
-		pc.height = 15.0
+		pc.top_radius = 0.18
+		pc.bottom_radius = 0.32
+		pc.height = 21.0
 		pc.radial_segments = 8
 		var pole = MeshInstance3D.new()
 		pole.mesh = pc
 		pole.material_override = pole_mat
-		pole.position = base + Vector3(0, 7.5, 0)
+		pole.position = base + Vector3(0, 10.5, 0)
+		pole.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(pole)
 		var head = Node3D.new()
-		head.position = base + Vector3(0, 15.2, 0)
+		head.position = base + Vector3(0, 21.4, 0)
 		add_child(head)
 		head.look_at(Vector3(0, 0.5, 0), Vector3.UP)
-		_add_box(Vector3(3.4, 1.7, 0.3), Vector3.ZERO, pole_mat, head)
+		_add_box(Vector3(4.4, 2.2, 0.35), Vector3.ZERO, pole_mat, head, true)
 		for lx in range(-2, 2):
-			for ly in range(-1, 1):
+			for ly in range(-1, 2):
 				var lb = BoxMesh.new()
-				lb.size = Vector3(0.62, 0.62, 0.12)
+				lb.size = Vector3(0.74, 0.52, 0.12)
 				var lamp = MeshInstance3D.new()
 				lamp.mesh = lb
 				lamp.material_override = lamp_mat
-				lamp.position = Vector3(0.80 * float(lx) + 0.40, 0.45 * float(ly) + 0.22, -0.22)
+				lamp.position = Vector3(0.86 * float(lx) + 0.43, 0.55 * float(ly), -0.26)
 				lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				head.add_child(lamp)
 		var hq = QuadMesh.new()
-		hq.size = Vector2(3.2, 3.2)
+		hq.size = Vector2(5.0, 5.0)
 		var halo = MeshInstance3D.new()
 		halo.mesh = hq
-		halo.material_override = models.additive_mat("glow", Color(1.0, 0.9, 0.65, 0.32), true)
-		halo.position = Vector3(0, 0, -0.6)
+		halo.material_override = models.additive_mat("glow", Color(1.0, 0.93, 0.72, 0.30), true)
+		halo.position = Vector3(0, 0, -0.7)
 		halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		head.add_child(halo)
 		var sp = SpotLight3D.new()
-		sp.spot_range = 70.0
-		sp.spot_angle = 44.0
-		sp.spot_attenuation = 0.9
-		sp.light_energy = 7.5
-		sp.light_color = Color(1.0, 0.95, 0.84)
+		sp.spot_range = 90.0
+		sp.spot_angle = 48.0
+		sp.spot_attenuation = 0.8
+		sp.light_energy = 6.5
+		sp.light_color = Color(1.0, 0.96, 0.86)
 		sp.shadow_enabled = false
 		head.add_child(sp)
 		flood_lights.append(sp)
 		var bcm = CylinderMesh.new()
-		bcm.top_radius = 3.0
-		bcm.bottom_radius = 0.4
-		bcm.height = 14.0
+		bcm.top_radius = 3.4
+		bcm.bottom_radius = 0.5
+		bcm.height = 16.0
 		bcm.radial_segments = 10
 		bcm.rings = 1
 		var beam = MeshInstance3D.new()
 		beam.mesh = bcm
-		beam.material_override = models.additive_mat("beam", Color(1.0, 0.95, 0.8, 0.07), false)
+		beam.material_override = models.additive_mat("beam", Color(1.0, 0.95, 0.8, 0.055), false)
 		beam.rotation.x = -PI * 0.5
-		beam.position = Vector3(0, 0, -8.0)
+		beam.position = Vector3(0, 0, -9.0)
 		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		head.add_child(beam)
 
 func _build_scoreboard() -> void:
 	var bm = BoxMesh.new()
-	bm.size = Vector3(0.3, 3.0, 6.4)
+	bm.size = Vector3(8.0, 3.4, 0.35)
 	var panel = MeshInstance3D.new()
 	panel.mesh = bm
 	panel.material_override = models.color_mat(Color(0.02, 0.025, 0.04), 0.5)
-	panel.position = Vector3(17.9, 8.6, 0)
+	panel.position = Vector3(0, 12.9, -21.6)
+	panel.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(panel)
-	score_label = _add_label("٠ - ٠", Vector3(17.72, 9.0, 0), -PI * 0.5, 0.02)
+	score_label = _add_label("0 - 0", Vector3(0, 13.35, -21.38), 0.0, 0.022)
 	score_label.font_size = 120
 	score_label.modulate = Color(1.0, 0.9, 0.55)
-	time_label = _add_label("٢:٠٠", Vector3(17.72, 7.9, 0), -PI * 0.5, 0.011)
+	time_label = _add_label("00:00", Vector3(0, 12.15, -21.38), 0.0, 0.012)
 	time_label.font_size = 96
 	time_label.modulate = Color(0.75, 0.95, 1.0)
 
 func update_scoreboard(s_a: int, s_b: int, time_str: String) -> void:
 	if score_label == null:
 		return
-	var st = "%s - %s" % [ar_digits(s_a), ar_digits(s_b)]
+	var st = "%d - %d" % [s_a, s_b]
 	if st != last_score_text:
 		last_score_text = st
 		score_label.text = st
@@ -410,17 +405,71 @@ func update_scoreboard(s_a: int, s_b: int, time_str: String) -> void:
 		last_time_text = time_str
 		time_label.text = time_str
 
+func _build_city() -> void:
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 912
+	var mats = [
+		models.pbr("plaster", Color(0.10, 0.11, 0.14), 0.95, true, 0.35),
+		models.pbr("brick", Color(0.11, 0.09, 0.09), 0.95, true, 0.35),
+		models.pbr("plaster", Color(0.09, 0.10, 0.12), 0.95, true, 0.35)
+	]
+	var win_mat = StandardMaterial3D.new()
+	win_mat.albedo_texture = models.gen_texture("windows")
+	win_mat.emission_enabled = true
+	win_mat.emission = Color(1.0, 0.78, 0.42)
+	win_mat.emission_texture = models.gen_texture("windows")
+	win_mat.emission_energy_multiplier = 1.5
+	win_mat.roughness = 0.7
+	win_mat.uv1_triplanar = true
+	win_mat.uv1_world_triplanar = true
+	win_mat.uv1_scale = Vector3(0.28, 0.28, 0.28)
+	var beacon_mat = models.glow_mat(Color(1.0, 0.12, 0.08), 3.0)
+	for i in range(44):
+		var ang = TAU * float(i) / 44.0 + rng.randf_range(-0.05, 0.05)
+		var rad = rng.randf_range(36.0, 62.0)
+		var x = cos(ang) * rad
+		var z = sin(ang) * rad
+		var w = rng.randf_range(6.0, 12.0)
+		var h = rng.randf_range(9.0, 26.0)
+		var d = rng.randf_range(6.0, 10.0)
+		var house = _add_box(Vector3(w, h, d), Vector3(x, h * 0.5, z), mats[i % mats.size()], null, true)
+		house.rotation.y = -ang + PI * 0.5
+		var dir = Vector3(-x, 0.0, -z).normalized()
+		var win = _add_box(Vector3(w * 0.78, h * 0.62, 0.12), Vector3.ZERO, win_mat, house, true)
+		win.position = Vector3(0, h * 0.10, d * 0.5 + 0.07)
+		if h > 21.0:
+			var beacon = MeshInstance3D.new()
+			var bs = SphereMesh.new()
+			bs.radius = 0.28
+			bs.height = 0.56
+			beacon.mesh = bs
+			beacon.material_override = beacon_mat
+			beacon.position = Vector3(x, h + 0.5, z)
+			beacon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(beacon)
+	# a few palms inside the bowl corners
+	var palm_pos = [Vector3(18.2, 0, 16.8), Vector3(-18.2, 0, 16.8), Vector3(18.2, 0, -16.8), Vector3(-18.2, 0, -16.8)]
+	for pp in palm_pos:
+		var real_palm = models.spawn_palm(8.5)
+		if real_palm != null:
+			real_palm.position = pp
+			real_palm.rotation.y = rng.randf_range(0.0, TAU)
+			add_child(real_palm)
+		else:
+			_add_palm(pp, rng.randf_range(0.9, 1.2))
+	_build_water_tower(Vector3(29.0, 0, 27.0))
+
 func _add_palm(pos: Vector3, sc: float) -> void:
 	var root = Node3D.new()
 	root.position = pos
 	root.scale = Vector3(sc, sc, sc)
 	root.rotation.y = randf() * TAU
 	add_child(root)
-	var trunk_mat = models.color_mat(Color(0.28, 0.20, 0.12), 0.95)
-	var leaf_mat = models.color_mat(Color(0.08, 0.24, 0.09), 0.9)
+	var trunk_mat = models.color_mat(Color(0.16, 0.12, 0.08), 0.95)
+	var leaf_mat = models.color_mat(Color(0.05, 0.16, 0.06), 0.9)
 	var tc = CylinderMesh.new()
-	tc.top_radius = 0.14
-	tc.bottom_radius = 0.22
+	tc.top_radius = 0.12
+	tc.bottom_radius = 0.20
 	tc.height = 7.0
 	tc.radial_segments = 8
 	var trunk = MeshInstance3D.new()
@@ -434,11 +483,11 @@ func _add_palm(pos: Vector3, sc: float) -> void:
 		pivot.rotation.y = TAU * float(i) / 8.0
 		root.add_child(pivot)
 		var fm = BoxMesh.new()
-		fm.size = Vector3(0.35, 0.05, 3.4)
+		fm.size = Vector3(0.32, 0.05, 3.2)
 		var frond = MeshInstance3D.new()
 		frond.mesh = fm
 		frond.material_override = leaf_mat
-		frond.position = Vector3(0, 0, 1.7)
+		frond.position = Vector3(0, 0, 1.6)
 		frond.rotation.x = 0.55
 		pivot.add_child(frond)
 
@@ -446,8 +495,8 @@ func _build_water_tower(pos: Vector3) -> void:
 	var root = Node3D.new()
 	root.position = pos
 	add_child(root)
-	var metal = models.color_mat(Color(0.20, 0.23, 0.28), 0.55, 0.5)
-	var dark = models.color_mat(Color(0.12, 0.13, 0.16), 0.6, 0.4)
+	var metal = models.color_mat(Color(0.16, 0.18, 0.22), 0.55, 0.5)
+	var dark = models.color_mat(Color(0.09, 0.10, 0.12), 0.6, 0.4)
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
 			var lc = CylinderMesh.new()
@@ -480,46 +529,6 @@ func _build_water_tower(pos: Vector3) -> void:
 	roof.material_override = dark
 	roof.position = Vector3(0, 11.15, 0)
 	root.add_child(roof)
-
-func _build_surroundings() -> void:
-	var rng = RandomNumberGenerator.new()
-	rng.seed = 912
-	var house_mats = [
-		models.pbr("plaster", Color(0.42, 0.36, 0.28), 0.95, true, 0.2),
-		models.pbr("brick", Color(0.38, 0.24, 0.18), 0.95, true, 0.2),
-		models.pbr("plaster", Color(0.30, 0.30, 0.32), 0.95, true, 0.2)
-	]
-	var win_mat = StandardMaterial3D.new()
-	win_mat.albedo_texture = models.gen_texture("windows")
-	win_mat.emission_enabled = true
-	win_mat.emission = Color(1.0, 0.8, 0.45)
-	win_mat.emission_texture = models.gen_texture("windows")
-	win_mat.emission_energy_multiplier = 1.4
-	win_mat.roughness = 0.6
-	for i in range(22):
-		var ang = TAU * float(i) / 22.0 + rng.randf_range(-0.08, 0.08)
-		var rad = rng.randf_range(28.0, 40.0)
-		var x = cos(ang) * rad
-		var z = sin(ang) * rad
-		if absf(z) < 18.0 and absf(x) < 19.0:
-			continue
-		var w = rng.randf_range(6.0, 10.0)
-		var h = rng.randf_range(3.5, 7.0)
-		var d = rng.randf_range(5.0, 8.0)
-		var house = _add_box(Vector3(w, h, d), Vector3(x, h * 0.5, z), house_mats[i % house_mats.size()])
-		house.rotation.y = -ang + PI * 0.5
-		var win = _add_box(Vector3(w * 0.8, h * 0.55, 0.1), Vector3.ZERO, win_mat, house, true)
-		win.position = Vector3(0, h * 0.06, d * 0.5 + 0.07)
-	var palm_pos = [Vector3(20.5, 0, 16.0), Vector3(-20.5, 0, 16.0), Vector3(20.5, 0, -16.0), Vector3(-20.5, 0, -16.0), Vector3(24.0, 0, 6.0), Vector3(-24.0, 0, -7.0)]
-	for pp in palm_pos:
-		var real_palm = models.spawn_palm(7.6)
-		if real_palm != null:
-			real_palm.position = pp
-			real_palm.rotation.y = rng.randf_range(0.0, TAU)
-			add_child(real_palm)
-		else:
-			_add_palm(pp, rng.randf_range(0.85, 1.15))
-	_build_water_tower(Vector3(26.0, 0, 24.0))
 
 func apply_quality(shadows_on: bool, high: bool, crowd_on: bool) -> void:
 	if moon != null:

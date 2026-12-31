@@ -88,13 +88,13 @@ func _run() -> void:
 	await _wait(1.4)
 	await _wait_frames(4)
 	game.state = "frozen"
-	game.camera.global_position = Vector3(11.5, 7.6, 8.0)
-	game.camera.look_at(Vector3(0.0, 1.8, 0.0), Vector3.UP)
-	game.camera.fov = 58.0
+	game.camera.global_position = Vector3(25.0, 15.0, 26.0)
+	game.camera.look_at(Vector3(0.0, 2.5, 0.0), Vector3.UP)
+	game.camera.fov = 52.0
 	await _wait_frames(3)
 	await _capture("01-main-menu.png")
 
-	# 2) Kickoff / gameplay: controlled player beside the ball at the centre spot
+	# 2) Kickoff / broadcast gameplay view
 	game._start_match()
 	await _wait_frames(3)
 	game.state = "frozen"
@@ -124,7 +124,7 @@ func _run() -> void:
 	await _wait_frames(4)
 	await _capture("02-kickoff.png")
 
-	# 3) Shot on goal: striker striking, ball flying toward the goal, keeper set
+	# 3) Shot on goal
 	game.state = "frozen"
 	game.arena.reset_match()
 	game.arena.phase = "playing"
@@ -141,9 +141,6 @@ func _run() -> void:
 		var syaw = atan2(14.0 - 9.7, 0.1 - 0.85)
 		striker.set_pose(Vector3(9.7, 0.0, 0.85), syaw)
 		striker.play_kick()
-		if striker.anim != null:
-			striker.anim.seek(0.16, true)
-			striker.anim.pause()
 		striker.set_physics_process(false)
 	var keeper = _player(1, 0)
 	if keeper != null:
@@ -164,7 +161,7 @@ func _run() -> void:
 	await _wait_frames(3)
 	await _capture("03-shot-on-goal.png")
 
-	# 4) Goal celebration: real _on_goal(0) so banner, confetti and celebrate animation run
+	# 4) Goal celebration
 	for p in game.arena.players:
 		p.set_physics_process(true)
 	game.arena.reset_match()
@@ -204,13 +201,13 @@ func _run() -> void:
 	game.arena._on_goal(0)
 	await _wait(0.35)
 	game.state = "frozen"
-	game.camera.global_position = Vector3(6.4, 3.0, 4.6)
-	game.camera.look_at(Vector3(11.4, 1.05, 0.5), Vector3.UP)
-	game.camera.fov = 52.0
+	game.camera.global_position = Vector3(5.5, 7.5, 17.5)
+	game.camera.look_at(Vector3(11.4, 1.0, 0.5), Vector3.UP)
+	game.camera.fov = 40.0
 	await _wait_frames(2)
 	await _capture("04-goal-celebration.png")
 
-	# 5) Result screen: real finish() so the win overlay appears
+	# 5) Result screen
 	game.state = "play"
 	game.arena.phase = "playing"
 	game.arena.score[0] = 3

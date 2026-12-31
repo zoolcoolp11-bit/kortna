@@ -22,7 +22,11 @@ var roles = {}
 
 var score_a = 0
 var score_b = 0
-var time_text = "٢:٠٠"
+var team_a_code = "SUD"
+var team_b_code = "BRA"
+var team_a_color = Color(0.78, 0.06, 0.08)
+var team_b_color = Color(0.95, 0.80, 0.10)
+var time_text = "00:00"
 var stamina = 1.0
 var banner_text = ""
 var banner_t = 0.0
@@ -208,47 +212,54 @@ func _draw() -> void:
 	if banner_t > 0.0 and banner_text != "":
 		_draw_banner(w, h)
 	if enabled and hint_t > 0.0:
-		draw_string(font, Vector2(26, h * 0.52), "عصا: حركة • شوت • باصي • طويلة • رقعة", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(1, 1, 1, clampf(hint_t, 0.0, 1.0) * 0.85))
+		draw_string(font, Vector2(26, h * 0.60), "عصا: حركة • شوت • باصي • طويلة • رقعة", HORIZONTAL_ALIGNMENT_LEFT, -1, 17, Color(1, 1, 1, clampf(hint_t, 0.0, 1.0) * 0.85))
 
 func _draw_scoreboard(w: float) -> void:
-	var cw = 440.0
-	var x0 = w * 0.5 - cw * 0.5
-	draw_rect(Rect2(x0, 12, cw, 80), Color(0.02, 0.03, 0.05, 0.72))
-	draw_rect(Rect2(x0, 12, cw, 3), Color(0.95, 0.78, 0.35, 0.9))
-	draw_circle(Vector2(x0 + 16, 40), 6.0, Color(0.86, 0.16, 0.14))
-	draw_circle(Vector2(x0 + cw - 16, 40), 6.0, Color(0.16, 0.36, 0.90))
-	draw_string(font, Vector2(x0 + 30, 47), "فريقك", HORIZONTAL_ALIGNMENT_LEFT, 170, 22, Color(1.0, 0.62, 0.56))
-	draw_string(font, Vector2(x0 + cw - 200, 47), "الخصم", HORIZONTAL_ALIGNMENT_RIGHT, 170, 22, Color(0.62, 0.78, 1.0))
-	var sc = "%s - %s" % [ar_digits(score_a), ar_digits(score_b)]
-	_center_text(font, Vector2(w * 0.5, 44), sc, 40, Color(1.0, 0.95, 0.82))
-	_center_text(font, Vector2(w * 0.5, 77), time_text, 20, Color(0.75, 0.95, 1.0))
+	var x0 = 16.0
+	var y0 = 14.0
+	var bw = 392.0
+	var bh = 68.0
+	draw_rect(Rect2(x0, y0, bw, bh), Color(0.02, 0.035, 0.065, 0.86))
+	draw_rect(Rect2(x0, y0, 6.0, bh), team_a_color)
+	draw_rect(Rect2(x0 + bw - 6.0, y0, 6.0, bh), team_b_color)
+	draw_rect(Rect2(x0, y0, bw, 2.0), Color(0.95, 0.78, 0.35, 0.85))
+	draw_string(font, Vector2(x0 + 16, y0 + 37), team_a_code, HORIZONTAL_ALIGNMENT_LEFT, -1, 23, Color(1, 1, 1, 0.96))
+	var tb_w = font.get_string_size(team_b_code, HORIZONTAL_ALIGNMENT_LEFT, -1, 23).x
+	draw_string(font, Vector2(x0 + bw - 22 - tb_w, y0 + 37), team_b_code, HORIZONTAL_ALIGNMENT_LEFT, -1, 23, Color(1, 1, 1, 0.96))
+	var sc = "%d - %d" % [score_a, score_b]
+	_center_text(font, Vector2(x0 + bw * 0.5, y0 + 28), sc, 32, Color(1.0, 0.93, 0.6))
+	_center_text(font, Vector2(x0 + bw * 0.5, y0 + 54), time_text, 18, Color(0.72, 0.9, 1.0))
 
 func _draw_controls(w: float, h: float) -> void:
 	var b = _btns()
 	var jb = joy_base if joy_index != -1 else Vector2(175, h - 165)
-	draw_circle(jb, JOY_R, Color(0.03, 0.05, 0.08, 0.30))
-	draw_arc(jb, JOY_R, 0.0, TAU, 40, Color(1, 1, 1, 0.35), 2.5)
+	draw_circle(jb, JOY_R, Color(0.03, 0.05, 0.08, 0.32))
+	draw_arc(jb, JOY_R, 0.0, TAU, 40, Color(1, 1, 1, 0.38), 2.5)
 	var kp = jb + joy_vec * JOY_R
-	draw_circle(kp, 34.0, Color(1.0, 0.86, 0.55, 0.6))
-	draw_arc(kp, 34.0, 0.0, TAU, 28, Color(1, 1, 1, 0.7), 2.0)
+	draw_circle(kp, 34.0, Color(1.0, 0.86, 0.55, 0.62))
+	draw_arc(kp, 34.0, 0.0, TAU, 28, Color(1, 1, 1, 0.72), 2.0)
 	var sp = b["shoot"]
 	var sc_col = Color(0.85, 0.62, 0.16, 0.9) if shoot_held else Color(0.25, 0.17, 0.05, 0.58)
 	draw_circle(sp, 78.0, sc_col)
 	draw_arc(sp, 78.0, 0.0, TAU, 44, Color(1.0, 0.88, 0.55, 0.9), 3.5)
-	_center_text(font, sp, "شوت", 28, Color(1, 1, 1, 0.95))
+	_center_text(font, sp + Vector2(0, -6), "شوت", 26, Color(1, 1, 1, 0.95))
+	_center_text(font, sp + Vector2(0, 20), "SHOOT", 11, Color(1, 1, 1, 0.78))
 	var pp = b["pass"]
 	draw_circle(pp, 54.0, Color(0.10, 0.30, 0.28, 0.82) if pass_flash > 0.0 else Color(0.05, 0.12, 0.12, 0.58))
 	draw_arc(pp, 54.0, 0.0, TAU, 36, Color(0.7, 1.0, 0.9, 0.75), 2.5)
-	_center_text(font, pp, "باصي", 21, Color(1, 1, 1, 0.95))
+	_center_text(font, pp + Vector2(0, -6), "باصي", 20, Color(1, 1, 1, 0.95))
+	_center_text(font, pp + Vector2(0, 16), "PASS", 10, Color(1, 1, 1, 0.78))
 	var tp = b["through"]
 	draw_circle(tp, 54.0, Color(0.10, 0.32, 0.55, 0.85) if through_flash > 0.0 else Color(0.05, 0.12, 0.24, 0.58))
 	draw_arc(tp, 54.0, 0.0, TAU, 36, Color(0.72, 0.88, 1.0, 0.75), 2.5)
-	_center_text(font, tp, "طويلة", 19, Color(1, 1, 1, 0.95))
+	_center_text(font, tp + Vector2(0, -7), "طويلة", 18, Color(1, 1, 1, 0.95))
+	_center_text(font, tp + Vector2(0, 14), "THROUGH", 9, Color(1, 1, 1, 0.78))
 	var spr = b["sprint"]
 	draw_circle(spr, 50.0, Color(0.34, 0.13, 0.30, 0.82) if sprint_held else Color(0.10, 0.05, 0.10, 0.58))
 	draw_arc(spr, 50.0, 0.0, TAU, 34, Color(1.0, 0.7, 0.95, 0.7), 2.5)
 	draw_arc(spr, 43.0, -PI * 0.5, -PI * 0.5 + TAU * clampf(stamina, 0.0, 1.0), 30, Color(0.45, 1.0, 0.55, 0.9), 4.0)
-	_center_text(font, spr, "رقعة", 19, Color(1, 1, 1, 0.92))
+	_center_text(font, spr + Vector2(0, -6), "رقعة", 18, Color(1, 1, 1, 0.92))
+	_center_text(font, spr + Vector2(0, 15), "SPRINT", 9, Color(1, 1, 1, 0.78))
 	var pc = b["pause"]
 	draw_circle(pc, 28.0, Color(0.03, 0.05, 0.08, 0.6))
 	draw_rect(Rect2(pc.x - 9, pc.y - 10, 6, 20), Color(1, 1, 1, 0.88))
@@ -256,6 +267,6 @@ func _draw_controls(w: float, h: float) -> void:
 
 func _draw_banner(w: float, h: float) -> void:
 	var a = clampf(banner_t * 1.6, 0.0, 1.0)
-	draw_rect(Rect2(0, h * 0.34, w, 96), Color(0.02, 0.03, 0.05, 0.62 * a))
+	draw_rect(Rect2(0, h * 0.34, w, 92), Color(0.02, 0.03, 0.05, 0.62 * a))
 	draw_rect(Rect2(0, h * 0.34, w, 3), Color(0.95, 0.78, 0.35, 0.85 * a))
-	_center_text(font, Vector2(w * 0.5, h * 0.34 + 50), banner_text, 46, Color(1.0, 0.9, 0.6, a))
+	_center_text(font, Vector2(w * 0.5, h * 0.34 + 48), banner_text, 44, Color(1.0, 0.9, 0.6, a))
