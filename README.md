@@ -17,6 +17,9 @@
 - كل أشكال الكرة، الشباك، الحشود، السماء، الأيقونة مولّدة إجرائياً بالكود.
 
 ## البناء
-GitHub Actions — `.github/workflows/build.yml`: يستورد المشروع، يشغّل اختباراً ذاتياً للمباراة (headless)، يصدّر APK تجريبي arm64 ويرفعه على إصدار `latest`.
+GitHub Actions — `.github/workflows/build.yml`: يستورد المشروع، يشغّل اختباراً ذاتياً للمباراة (headless)، يلتقط لقطات حقيقية من داخل اللعبة (Xvfb + OpenGL برمجي Mesa llvmpipe) ويحفظها في `screenshots/` ويرفعها كأرتيفاكت، ثم يصدّر APK تجريبي arm64 ويرفعه على إصدار `latest`.
+
+لقطات الشاشة في `screenshots/`: القائمة الرئيسية، ضربة البداية، تسديدة على المرمى، احتفال الهدف، شاشة النتيجة.
+لتوليدها محلياً: `xvfb-run -a godot --path . --rendering-driver opengl3 -- --screenshots`
 
 الرابط المباشر: https://github.com/zoolcoolp11-bit/kortna/releases/latest/download/kortna-debug.apk

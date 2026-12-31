@@ -11,6 +11,10 @@ run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 boot_splash/bg_color=Color(0.02, 0.035, 0.06, 1)
 
+[autoload]
+
+ScreenshotRunner="*res://scripts/screenshot_runner.gd"
+
 [display]
 
 window/size/viewport_width=1280

@@ -197,6 +197,80 @@ jobs:
             exit 1
           fi
 
+      - name: Render in-game screenshots (Xvfb + software OpenGL)
+        run: |
+          set -u
+          if ! command -v xvfb-run >/dev/null 2>&1; then
+            if command -v apt-get >/dev/null 2>&1; then
+              apt-get update -qq || true
+              DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends xvfb xauth libgl1 libgl1-mesa-dri libglx-mesa0 libegl1 libegl-mesa0 libgles2 mesa-utils || true
+            fi
+          fi
+          echo "xvfb-run: $(command -v xvfb-run || echo missing)"
+          mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix || true
+          export LIBGL_ALWAYS_SOFTWARE=1
+          export GALLIUM_DRIVER=llvmpipe
+          xvfb-run -a -s "-screen 0 1366x768x24" bash -c 'glxinfo -B 2>&1 | head -25' || true
+          rm -rf screenshots
+          mkdir -p screenshots
+          timeout 240 xvfb-run -a -s "-screen 0 1366x768x24" godot --path . --audio-driver Dummy --rendering-method gl_compatibility --rendering-driver opengl3 --resolution 1280x720 --position 0,0 -- --screenshots 2>&1 | tee /tmp/screenshots.log || true
+          grep -E "SCREENSHOT|OpenGL|Vulkan|SCRIPT ERROR|ERROR:" /tmp/screenshots.log | head -120 || true
+          if grep -q "SCRIPT ERROR" /tmp/screenshots.log; then
+            echo "SCRIPT ERROR found in screenshot run"
+            grep -A 8 "SCRIPT ERROR" /tmp/screenshots.log | head -140
+            exit 1
+          fi
+          count=$(find screenshots -maxdepth 1 -name '*.png' -size +5k | wc -l)
+          echo "screenshot count=${count}"
+          ls -la screenshots
+          if [ "${count}" -lt 5 ]; then
+            echo "screenshots were not rendered"
+            tail -100 /tmp/screenshots.log
+            exit 1
+          fi
+
+      - name: Upload screenshots artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kortna-screenshots
+          path: screenshots/*.png
+          if-no-files-found: warn
+
+      - name: Commit screenshots into repo
+        run: |
+          if [ "${GITHUB_REF}" != "refs/heads/main" ]; then
+            echo "not main, skip screenshot commit"
+            exit 0
+          fi
+          count=$(find screenshots -maxdepth 1 -name '*.png' -size +5k 2>/dev/null | wc -l)
+          if [ "${count}" -eq 0 ]; then
+            echo "no screenshots to commit"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add screenshots/*.png
+          if git diff --cached --quiet; then
+            echo "screenshots unchanged"
+            exit 0
+          fi
+          git commit -m "CI: update rendered in-game screenshots [skip ci]"
+          pushed=0
+          for i in 1 2 3; do
+            if git push origin HEAD:main; then
+              pushed=1
+              break
+            fi
+            git pull --rebase origin main || true
+            sleep 3
+          done
+          if [ "${pushed}" -ne 1 ]; then
+            echo "screenshot push failed"
+            exit 1
+          fi
+          echo "screenshots pushed"
+
       - name: Export Android debug APK
         run: |
           mkdir -v -p build/android
@@ -216,8 +290,10 @@ jobs:
           mkdir -p ci_logs
           [ -f /tmp/smoke.log ] || echo "no smoke log" > /tmp/smoke.log
           [ -f /tmp/autotest.log ] || echo "no autotest log" > /tmp/autotest.log
+          [ -f /tmp/screenshots.log ] || echo "no screenshots log" > /tmp/screenshots.log
           cp /tmp/smoke.log ci_logs/smoke.log
           cp /tmp/autotest.log ci_logs/autotest.log
+          cp /tmp/screenshots.log ci_logs/screenshots.log
           (
             ls -la assets/models textures audio build/android 2>&1 || true
             echo "== names in char_1.glb =="
@@ -239,4 +315,5 @@ jobs:
             ci_logs/autotest.log
             ci_logs/smoke.log
             ci_logs/assets.txt
+            ci_logs/screenshots.log
           make_latest: true
