@@ -1,0 +1,821 @@
+extends Node3D
+# كورتنا — main: builds stadium, menu, match, HUD, camera, settings, audio, autotest.
+
+static var autostart = false
+
+var models = null
+var audio = null
+var stadium = null
+var match = null
+var camera: Camera3D = null
+var ui_font = null
+var controls = null
+
+var state = "menu"
+var state_t = 0.0
+var sound_on = true
+var shadows_on = true
+var high_quality = true
+var crowd_on = true
+var cam_shake_amt = 0.0
+var menu_t = 0.0
+var orbit_angle = 0.0
+
+var sfx_players: Array = []
+var sfx_idx = 0
+var crowd_player: AudioStreamPlayer = null
+var cheer_player: AudioStreamPlayer = null
+
+var menu_layer: CanvasLayer = null
+var menu_root: Control = null
+var menu_panel: PanelContainer = null
+var title_label: Label = null
+var settings_root: Control = null
+var about_root: Control = null
+var overlay_layer: CanvasLayer = null
+var overlay_root: Control = null
+var overlay_vbox: VBoxContainer = null
+var fade_rect: ColorRect = null
+var btn_sound: Button = null
+var btn_shadows: Button = null
+var btn_quality: Button = null
+var btn_crowd: Button = null
+
+var _shoot_charging = false
+var _shoot_time = 0.0
+var _prev_space = false
+var _prev_pass = false
+
+func _ready() -> void:
+	models = load("res://scripts/models.gd").new()
+	audio = load("res://scripts/audio_bank.gd").new()
+	ui_font = _load_font()
+	_load_settings()
+	_build_audio()
+	stadium = load("res://scripts/stadium.gd").new()
+	add_child(stadium)
+	stadium.build(self)
+	camera = Camera3D.new()
+	camera.fov = 58.0
+	camera.near = 0.1
+	camera.far = 320.0
+	add_child(camera)
+	camera.position = Vector3(22, 10, 12)
+	camera.look_at(Vector3(0, 2.0, 0), Vector3.UP)
+	camera.current = true
+	match = load("res://scripts/match.gd").new()
+	add_child(match)
+	match.setup(self)
+	match.goal_scored.connect(_on_goal_scored)
+	match.match_ended.connect(_on_match_ended)
+	_build_hud()
+	_build_menu()
+	_build_overlay()
+	_build_fade()
+	_apply_quality()
+	var args = OS.get_cmdline_user_args()
+	if "autotest" in args:
+		call_deferred("_run_autotest")
+	elif autostart:
+		autostart = false
+		call_deferred("_start_match")
+	else:
+		_enter_menu()
+
+func _load_font():
+	if ResourceLoader.exists("res://fonts/DroidKufi-Arabic.ttf"):
+		var f = load("res://fonts/DroidKufi-Arabic.ttf")
+		if f != null:
+			return f
+	return ThemeDB.fallback_font
+
+func _build_audio() -> void:
+	for i in range(12):
+		var p = AudioStreamPlayer.new()
+		add_child(p)
+		sfx_players.append(p)
+	crowd_player = AudioStreamPlayer.new()
+	add_child(crowd_player)
+	crowd_player.stream = audio.get_stream("crowd")
+	crowd_player.volume_db = -16.0
+	if crowd_player.stream != null:
+		crowd_player.play()
+	cheer_player = AudioStreamPlayer.new()
+	add_child(cheer_player)
+	cheer_player.stream = audio.get_stream("cheer")
+	cheer_player.volume_db = -2.0
+
+func play_sfx(sname: String, vol_db = -4.0, pitch = 1.0) -> void:
+	if not sound_on or sfx_players.is_empty():
+		return
+	var p: AudioStreamPlayer = null
+	for i in range(sfx_players.size()):
+		var cand: AudioStreamPlayer = sfx_players[(sfx_idx + i) % sfx_players.size()]
+		if not cand.playing:
+			p = cand
+			sfx_idx = (sfx_idx + i + 1) % sfx_players.size()
+			break
+	if p == null:
+		p = sfx_players[sfx_idx % sfx_players.size()]
+		sfx_idx = (sfx_idx + 1) % sfx_players.size()
+	p.stream = audio.get_stream(sname)
+	p.volume_db = vol_db
+	p.pitch_scale = pitch
+	p.play()
+
+func cam_shake(amount: float) -> void:
+	cam_shake_amt = maxf(cam_shake_amt, amount)
+
+func _build_hud() -> void:
+	var layer = CanvasLayer.new()
+	layer.layer = 2
+	add_child(layer)
+	controls = load("res://scripts/touch_controls.gd").new()
+	layer.add_child(controls)
+	controls.pause_pressed.connect(_on_pause_pressed)
+	controls.enabled = false
+	controls.show_hud = false
+
+func _style_button(b: Button, fs = 26, primary = false) -> void:
+	b.add_theme_font_override("font", ui_font)
+	b.add_theme_font_size_override("font_size", fs)
+	if primary:
+		b.add_theme_color_override("font_color", Color(0.06, 0.05, 0.03))
+		b.add_theme_color_override("font_hover_color", Color(0.02, 0.02, 0.01))
+		b.add_theme_color_override("font_pressed_color", Color(0.1, 0.08, 0.04))
+	else:
+		b.add_theme_color_override("font_color", Color(1.0, 0.93, 0.82))
+		b.add_theme_color_override("font_hover_color", Color(1.0, 0.85, 0.55))
+		b.add_theme_color_override("font_pressed_color", Color(1.0, 0.78, 0.45))
+	var sb = StyleBoxFlat.new()
+	if primary:
+		sb.bg_color = Color(0.93, 0.76, 0.34, 0.96)
+		sb.border_color = Color(1.0, 0.93, 0.7, 0.95)
+	else:
+		sb.bg_color = Color(0.07, 0.11, 0.17, 0.9)
+		sb.border_color = Color(0.55, 0.68, 0.85, 0.55)
+	sb.set_border_width_all(2)
+	sb.set_corner_radius_all(12)
+	sb.set_content_margin_all(12)
+	b.add_theme_stylebox_override("normal", sb)
+	var sb2 = sb.duplicate() as StyleBoxFlat
+	if primary:
+		sb2.bg_color = Color(1.0, 0.88, 0.52, 0.98)
+	else:
+		sb2.bg_color = Color(0.12, 0.2, 0.32, 0.96)
+	b.add_theme_stylebox_override("hover", sb2)
+	b.add_theme_stylebox_override("pressed", sb2)
+	b.custom_minimum_size = Vector2(440, 64)
+
+func _label(text: String, fs: int, color: Color, align = HORIZONTAL_ALIGNMENT_CENTER) -> Label:
+	var l = Label.new()
+	l.text = text
+	l.horizontal_alignment = align
+	l.add_theme_font_override("font", ui_font)
+	l.add_theme_font_size_override("font_size", fs)
+	l.add_theme_color_override("font_color", color)
+	l.add_theme_color_override("font_outline_color", Color(0.02, 0.03, 0.05, 0.9))
+	l.add_theme_constant_override("outline_size", 6)
+	return l
+
+func _panel_style() -> StyleBoxFlat:
+	var psb = StyleBoxFlat.new()
+	psb.bg_color = Color(0.025, 0.045, 0.075, 0.85)
+	psb.border_color = Color(0.95, 0.78, 0.38, 0.75)
+	psb.set_border_width_all(2)
+	psb.set_corner_radius_all(18)
+	psb.set_content_margin_all(30)
+	return psb
+
+func _build_menu() -> void:
+	menu_layer = CanvasLayer.new()
+	menu_layer.layer = 3
+	add_child(menu_layer)
+	menu_root = Control.new()
+	menu_root.mouse_filter = Control.MOUSE_FILTER_PASS
+	menu_layer.add_child(menu_root)
+	menu_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var shade = ColorRect.new()
+	shade.color = Color(0.01, 0.02, 0.05, 0.35)
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	menu_root.add_child(shade)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var margin = MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 52)
+	margin.add_theme_constant_override("margin_top", 34)
+	margin.add_theme_constant_override("margin_bottom", 28)
+	margin.add_theme_constant_override("margin_right", 52)
+	menu_root.add_child(margin)
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var hb = HBoxContainer.new()
+	margin.add_child(hb)
+	menu_panel = PanelContainer.new()
+	menu_panel.add_theme_stylebox_override("panel", _panel_style())
+	menu_panel.custom_minimum_size = Vector2(560, 0)
+	menu_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	hb.add_child(menu_panel)
+	var spacer = Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hb.add_child(spacer)
+	var vb = VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 12)
+	menu_panel.add_child(vb)
+	title_label = _label("كورتنا", 108, Color(1.0, 0.86, 0.45))
+	title_label.add_theme_constant_override("outline_size", 12)
+	vb.add_child(title_label)
+	vb.add_child(_label("ملعب الحلة — كرة قدم ٤ ضد ٤", 26, Color(0.95, 0.92, 0.84)))
+	vb.add_child(_label("ليل تحت الكشافات • دقيقتين • من يفرض قدمه؟", 18, Color(0.72, 0.82, 0.95)))
+	var gap = Control.new()
+	gap.custom_minimum_size = Vector2(0, 8)
+	vb.add_child(gap)
+	var b_start = Button.new()
+	b_start.text = "ابدأ المباراة"
+	_style_button(b_start, 34, true)
+	b_start.pressed.connect(_on_start_pressed)
+	vb.add_child(b_start)
+	var b_set = Button.new()
+	b_set.text = "الإعدادات"
+	_style_button(b_set, 26, false)
+	b_set.pressed.connect(_show_settings)
+	vb.add_child(b_set)
+	var b_about = Button.new()
+	b_about.text = "حول اللعبة"
+	_style_button(b_about, 26, false)
+	b_about.pressed.connect(_show_about)
+	vb.add_child(b_about)
+	vb.add_child(_label("نسخة 1.0 — من صنع Pally لأبوبكر", 15, Color(0.65, 0.7, 0.78)))
+	settings_root = _build_settings_panel()
+	menu_layer.add_child(settings_root)
+	about_root = _build_about_panel()
+	menu_layer.add_child(about_root)
+
+func _build_settings_panel() -> Control:
+	var root = Control.new()
+	root.visible = false
+	root.mouse_filter = Control.MOUSE_FILTER_STOP
+	var bg = ColorRect.new()
+	bg.color = Color(0.01, 0.02, 0.04, 0.86)
+	root.add_child(bg)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center = CenterContainer.new()
+	root.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var panel = PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", _panel_style())
+	center.add_child(panel)
+	var vb = VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 12)
+	panel.add_child(vb)
+	vb.add_child(_label("الإعدادات", 46, Color(1.0, 0.86, 0.45)))
+	btn_sound = Button.new()
+	_style_button(btn_sound, 24, false)
+	btn_sound.pressed.connect(_toggle_sound)
+	vb.add_child(btn_sound)
+	btn_shadows = Button.new()
+	_style_button(btn_shadows, 24, false)
+	btn_shadows.pressed.connect(_toggle_shadows)
+	vb.add_child(btn_shadows)
+	btn_quality = Button.new()
+	_style_button(btn_quality, 24, false)
+	btn_quality.pressed.connect(_toggle_quality)
+	vb.add_child(btn_quality)
+	btn_crowd = Button.new()
+	_style_button(btn_crowd, 24, false)
+	btn_crowd.pressed.connect(_toggle_crowd)
+	vb.add_child(btn_crowd)
+	var back = Button.new()
+	back.text = "رجوع"
+	_style_button(back, 24, true)
+	back.pressed.connect(_hide_sub_panels)
+	vb.add_child(back)
+	return root
+
+func _build_about_panel() -> Control:
+	var root = Control.new()
+	root.visible = false
+	root.mouse_filter = Control.MOUSE_FILTER_STOP
+	var bg = ColorRect.new()
+	bg.color = Color(0.01, 0.02, 0.04, 0.86)
+	root.add_child(bg)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center = CenterContainer.new()
+	root.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var panel = PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", _panel_style())
+	panel.custom_minimum_size = Vector2(680, 0)
+	center.add_child(panel)
+	var vb = VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 10)
+	panel.add_child(vb)
+	vb.add_child(_label("حول اللعبة", 44, Color(1.0, 0.86, 0.45)))
+	var txt = "كورتنا — كرة قدم ٤ ضد ٤ في ملعب ليلي.\n\n"
+	txt += "الشخصيات: حزمة Ultimate Animated Character Pack من Quaternius (CC0).\n"
+	txt += "التكسترات: ambientCG (CC0).\n"
+	txt += "أصوات: OpenGameArt CC0 و Wikimedia Commons، والباقي مولّد بالكود.\n"
+	txt += "الخط: Noto Kufi Arabic (OFL) / Droid Kufi (Apache 2.0).\n\n"
+	txt += "تحكم: عصا يسار للحركة، «تسديد» (اضغط مطولاً لقوة أكبر)، «تمرير»، «سرعة».\n"
+	txt += "كيبورد: WASD + مسافة + E + Shift."
+	var body = _label(txt, 20, Color(0.9, 0.88, 0.8), HORIZONTAL_ALIGNMENT_RIGHT)
+	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	body.custom_minimum_size = Vector2(620, 0)
+	vb.add_child(body)
+	var back = Button.new()
+	back.text = "رجوع"
+	_style_button(back, 24, true)
+	back.pressed.connect(_hide_sub_panels)
+	vb.add_child(back)
+	return root
+
+func _build_overlay() -> void:
+	overlay_layer = CanvasLayer.new()
+	overlay_layer.layer = 5
+	add_child(overlay_layer)
+	overlay_root = Control.new()
+	overlay_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	overlay_layer.add_child(overlay_root)
+	overlay_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay_root.visible = false
+	var bg = ColorRect.new()
+	bg.color = Color(0.01, 0.02, 0.04, 0.72)
+	overlay_root.add_child(bg)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center = CenterContainer.new()
+	overlay_root.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var panel = PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", _panel_style())
+	center.add_child(panel)
+	overlay_vbox = VBoxContainer.new()
+	overlay_vbox.add_theme_constant_override("separation", 12)
+	panel.add_child(overlay_vbox)
+
+func _show_overlay(title: String, subtitle: String, body: String, buttons: Array) -> void:
+	for c in overlay_vbox.get_children():
+		overlay_vbox.remove_child(c)
+		c.queue_free()
+	overlay_vbox.add_child(_label(title, 48, Color(1.0, 0.86, 0.45)))
+	if subtitle != "":
+		overlay_vbox.add_child(_label(subtitle, 24, Color(0.95, 0.92, 0.84)))
+	if body != "":
+		var bl = _label(body, 19, Color(0.9, 0.88, 0.8))
+		bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		bl.custom_minimum_size = Vector2(520, 0)
+		overlay_vbox.add_child(bl)
+	for b in buttons:
+		var btn = Button.new()
+		btn.text = b["text"]
+		_style_button(btn, 24, false)
+		btn.pressed.connect(b["cb"])
+		overlay_vbox.add_child(btn)
+	overlay_root.visible = true
+
+func _build_fade() -> void:
+	var layer = CanvasLayer.new()
+	layer.layer = 8
+	add_child(layer)
+	fade_rect = ColorRect.new()
+	fade_rect.color = Color(0.0, 0.0, 0.0, 1.0)
+	fade_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(fade_rect)
+	fade_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var tw = create_tween()
+	tw.tween_property(fade_rect, "color:a", 0.0, 0.6)
+
+func _ar(n: int) -> String:
+	var s = str(n)
+	var out = ""
+	for i in range(s.length()):
+		var ch = s.substr(i, 1)
+		var code = ch.unicode_at(0)
+		if code >= 48 and code <= 57:
+			out += String.chr(1632 + (code - 48))
+		else:
+			out += ch
+	return out
+
+func _update_menu_labels() -> void:
+	if btn_sound != null:
+		btn_sound.text = "الصوت: " + ("تشغيل" if sound_on else "مقفول")
+	if btn_shadows != null:
+		btn_shadows.text = "الظلال: " + ("تشغيل" if shadows_on else "مقفول")
+	if btn_quality != null:
+		btn_quality.text = "الجودة: " + ("عالية" if high_quality else "خفيفة")
+	if btn_crowd != null:
+		btn_crowd.text = "الحشود: " + ("تشغيل" if crowd_on else "مقفول")
+
+func _enter_menu() -> void:
+	state = "menu"
+	state_t = 0.0
+	menu_root.visible = true
+	settings_root.visible = false
+	about_root.visible = false
+	overlay_root.visible = false
+	if controls != null:
+		controls.enabled = false
+		controls.show_hud = false
+		controls.banner_t = 0.0
+		controls.reset_inputs()
+	match.phase = "idle"
+	match.reset_match()
+	if crowd_player != null:
+		crowd_player.volume_db = -16.0
+	_update_menu_labels()
+	menu_panel.modulate = Color(1, 1, 1, 0)
+	var tw = create_tween()
+	tw.tween_property(menu_panel, "modulate", Color(1, 1, 1, 1), 0.5)
+
+func _show_settings() -> void:
+	settings_root.visible = true
+	about_root.visible = false
+	play_sfx("click", -10.0)
+
+func _show_about() -> void:
+	about_root.visible = true
+	settings_root.visible = false
+	play_sfx("click", -10.0)
+
+func _hide_sub_panels() -> void:
+	settings_root.visible = false
+	about_root.visible = false
+	play_sfx("click", -10.0)
+
+func _on_start_pressed() -> void:
+	play_sfx("click", -8.0)
+	_start_match()
+
+func _start_match() -> void:
+	_hide_sub_panels_quiet()
+	overlay_root.visible = false
+	if controls != null:
+		controls.enabled = false
+		controls.show_hud = true
+		controls.banner_t = 0.0
+		controls.reset_inputs()
+	match.reset_match()
+	match.phase = "idle"
+	state = "intro"
+	state_t = 0.0
+	menu_root.visible = false
+	_shoot_charging = false
+	_shoot_time = 0.0
+	if crowd_player != null:
+		crowd_player.volume_db = -12.0
+	camera.fov = 62.0
+	camera.global_position = Vector3(26, 15, 13)
+	camera.look_at(Vector3(0, 2.0, 0), Vector3.UP)
+
+func _hide_sub_panels_quiet() -> void:
+	settings_root.visible = false
+	about_root.visible = false
+
+func _restart_match() -> void:
+	overlay_root.visible = false
+	_start_match()
+
+func _to_menu() -> void:
+	overlay_root.visible = false
+	_enter_menu()
+
+func _on_pause_pressed() -> void:
+	if state == "play":
+		_pause_game()
+
+func _pause_game() -> void:
+	if state != "play":
+		return
+	state = "paused"
+	if controls != null:
+		controls.enabled = false
+		controls.reset_inputs()
+	_show_overlay("توقف مؤقت", "المباراة واقفة", "", [
+		{"text": "كمّل اللعب", "cb": _resume_game},
+		{"text": "إعادة المباراة", "cb": _restart_match},
+		{"text": "القائمة الرئيسية", "cb": _to_menu}
+	])
+
+func _resume_game() -> void:
+	if state != "paused":
+		return
+	state = "play"
+	overlay_root.visible = false
+	if controls != null:
+		controls.enabled = true
+		controls.reset_inputs()
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_ESCAPE:
+			if state == "play":
+				_pause_game()
+			elif state == "paused":
+				_resume_game()
+
+func _collect_input(delta: float) -> void:
+	var mv = Vector2.ZERO
+	if controls != null and controls.enabled:
+		mv = controls.move
+	var kx = 0.0
+	var ky = 0.0
+	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+		kx -= 1.0
+	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+		kx += 1.0
+	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+		ky -= 1.0
+	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+		ky += 1.0
+	if kx != 0.0 or ky != 0.0:
+		mv = Vector2(kx, ky).normalized()
+	var wdir = Vector3(-mv.y, 0.0, mv.x)
+	if wdir.length() > 1.0:
+		wdir = wdir.normalized()
+	match.human_dir = wdir
+	var sprint = false
+	if controls != null and controls.enabled:
+		sprint = controls.sprint_held
+	if Input.is_key_pressed(KEY_SHIFT):
+		sprint = true
+	match.human_sprint = sprint
+	if controls != null and controls.enabled:
+		if controls.consume_shoot_press():
+			_shoot_charging = true
+			_shoot_time = 0.0
+		if controls.consume_shoot_release() and _shoot_charging:
+			_shoot_charging = false
+			var power = clampf(0.55 + _shoot_time * 0.85, 0.55, 1.2)
+			match.human_shoot(power)
+		if controls.consume_pass():
+			match.human_pass()
+	var space = Input.is_key_pressed(KEY_SPACE)
+	if space and not _prev_space:
+		_shoot_charging = true
+		_shoot_time = 0.0
+	elif not space and _prev_space and _shoot_charging:
+		_shoot_charging = false
+		var power2 = clampf(0.55 + _shoot_time * 0.85, 0.55, 1.2)
+		match.human_shoot(power2)
+	_prev_space = space
+	var e_key = Input.is_key_pressed(KEY_E)
+	if e_key and not _prev_pass:
+		match.human_pass()
+	_prev_pass = e_key
+	if _shoot_charging:
+		_shoot_time += delta
+		if _shoot_time > 1.5:
+			_shoot_charging = false
+			match.human_shoot(1.2)
+
+func _update_intro_camera() -> void:
+	var k = clampf(state_t / 2.4, 0.0, 1.0)
+	var e = k * k * (3.0 - 2.0 * k)
+	var focus = Vector3.ZERO
+	if match.controlled != null:
+		focus = match.controlled.position
+	var p0 = Vector3(26, 15, 13)
+	var p1 = Vector3(focus.x - 8.8, 5.6, focus.z * 0.55)
+	camera.global_position = p0.lerp(p1, e)
+	var l0 = Vector3(0, 2.0, 0)
+	var l1 = Vector3(focus.x + 3.2, 1.0, focus.z * 0.72)
+	camera.look_at(l0.lerp(l1, e), Vector3.UP)
+	if state_t > 2.5:
+		state = "play"
+		state_t = 0.0
+		match.start_play()
+		if controls != null:
+			controls.enabled = true
+			controls.reset_inputs()
+			controls.hint_t = 5.0
+		play_sfx("whistle", -2.0)
+		play_sfx("click", -14.0, 0.8)
+
+func _update_play_camera(delta: float) -> void:
+	var focus = Vector3.ZERO
+	if match.controlled != null:
+		focus = match.controlled.position
+	focus = focus.lerp(match.ball_pos, 0.22)
+	var cam_target = Vector3(clampf(focus.x - 8.8, -17.0, 6.0), 5.6, focus.z * 0.6)
+	var cp = camera.global_position
+	var np = cp.lerp(cam_target, clampf(delta * 4.5, 0.0, 1.0))
+	if cam_shake_amt > 0.0:
+		np += Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), 0.0) * cam_shake_amt
+	camera.global_position = np
+	camera.look_at(Vector3(focus.x + 3.2, 1.0, focus.z * 0.72), Vector3.UP)
+	camera.fov = 60.0
+
+func _update_goal_camera(delta: float) -> void:
+	var center = match.ball_pos
+	if match.scorer != null:
+		center = match.scorer.position
+	orbit_angle += delta * 1.4
+	var r = 5.2
+	camera.global_position = Vector3(center.x + cos(orbit_angle) * r, 2.4, center.z + sin(orbit_angle) * r)
+	camera.look_at(center + Vector3(0, 1.1, 0), Vector3.UP)
+	camera.fov = 52.0
+
+func _update_hud() -> void:
+	if controls == null:
+		return
+	controls.score_a = match.score[0]
+	controls.score_b = match.score[1]
+	var mins = int(match.time_left) / 60
+	var secs = int(match.time_left) % 60
+	var sec_str = _ar(secs)
+	if secs < 10:
+		sec_str = "٠" + sec_str
+	controls.time_text = "%s:%s" % [_ar(mins), sec_str]
+	var st = 1.0
+	if match.controlled != null:
+		st = match.controlled.stamina / 100.0
+	controls.stamina = st
+	stadium.update_scoreboard(match.score[0], match.score[1], controls.time_text)
+
+func _physics_process(delta: float) -> void:
+	state_t += delta
+	cam_shake_amt = maxf(cam_shake_amt - delta * 1.6, 0.0)
+	if state == "menu":
+		menu_t += delta
+		orbit_angle += delta * 0.085
+		var r = 23.0
+		var cy = 8.6 + sin(menu_t * 0.25) * 1.2
+		camera.global_position = Vector3(cos(orbit_angle) * r - 2.0, cy, sin(orbit_angle) * r * 0.72)
+		camera.look_at(Vector3(0, 2.4, 0), Vector3.UP)
+		camera.fov = 58.0
+	elif state == "intro":
+		_update_intro_camera()
+	elif state == "play":
+		_collect_input(delta)
+		match.update(delta)
+		if match.phase == "goal":
+			_update_goal_camera(delta)
+		else:
+			_update_play_camera(delta)
+		_update_hud()
+	elif state == "ended":
+		orbit_angle += delta * 0.12
+		var r2 = 17.0
+		camera.global_position = Vector3(cos(orbit_angle) * r2, 7.0, sin(orbit_angle) * r2 * 0.8)
+		camera.look_at(Vector3(0, 1.2, 0), Vector3.UP)
+
+func _on_goal_scored(team: int) -> void:
+	if controls != null:
+		if team == 0:
+			controls.banner_text = "هدف! فريقك %s - %s" % [_ar(match.score[0]), _ar(match.score[1])]
+		else:
+			controls.banner_text = "هدف الخصم! %s - %s" % [_ar(match.score[0]), _ar(match.score[1])]
+		controls.banner_t = 2.6
+	cam_shake(0.18)
+	play_sfx("cheer", -1.0)
+	play_sfx("whistle", -10.0)
+	_spawn_confetti()
+
+func _spawn_confetti() -> void:
+	var p = CPUParticles3D.new()
+	p.emitting = false
+	p.one_shot = true
+	p.amount = 90
+	p.lifetime = 2.4
+	p.explosiveness = 0.92
+	p.direction = Vector3.UP
+	p.spread = 75.0
+	p.initial_velocity_min = 4.0
+	p.initial_velocity_max = 9.0
+	p.gravity = Vector3(0, -5.5, 0)
+	p.scale_amount_min = 0.06
+	p.scale_amount_max = 0.14
+	p.color = Color(1.0, 0.82, 0.3, 0.95)
+	var qm = QuadMesh.new()
+	qm.size = Vector2(0.12, 0.12)
+	var m = StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.vertex_color_use_as_albedo = true
+	m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	qm.material = m
+	p.mesh = qm
+	var base = match.ball_pos
+	if match.scorer != null:
+		base = match.scorer.position
+	p.position = Vector3(base.x, 3.2, base.z)
+	add_child(p)
+	p.emitting = true
+	_free_later(p, 3.0)
+
+func _free_later(n, t: float) -> void:
+	await get_tree().create_timer(t).timeout
+	if is_instance_valid(n):
+		n.queue_free()
+
+func _on_match_ended() -> void:
+	if state != "play":
+		return
+	state = "ended"
+	state_t = 0.0
+	if controls != null:
+		controls.enabled = false
+		controls.reset_inputs()
+		controls.banner_t = 0.0
+	var title = "تعادل"
+	var body = "المباراة الجاية أحسن."
+	if match.score[0] > match.score[1]:
+		title = "فوز!"
+		body = "أحسنت! كورتنا في ملعبنا."
+		play_sfx("win", -2.0)
+	elif match.score[0] < match.score[1]:
+		title = "خسارة"
+		play_sfx("lose", -2.0)
+	else:
+		play_sfx("whistle", -4.0)
+	var sub = "فريقك %s - %s الخصم" % [_ar(match.score[0]), _ar(match.score[1])]
+	_show_overlay(title, sub, body, [
+		{"text": "العب تاني", "cb": _restart_match},
+		{"text": "القائمة الرئيسية", "cb": _to_menu}
+	])
+
+# ---------- settings ----------
+
+func _load_settings() -> void:
+	var cfg = ConfigFile.new()
+	if cfg.load("user://settings.cfg") == OK:
+		sound_on = bool(cfg.get_value("game", "sound", true))
+		shadows_on = bool(cfg.get_value("game", "shadows", true))
+		high_quality = bool(cfg.get_value("game", "high", true))
+		crowd_on = bool(cfg.get_value("game", "crowd", true))
+
+func _save_settings() -> void:
+	var cfg = ConfigFile.new()
+	cfg.set_value("game", "sound", sound_on)
+	cfg.set_value("game", "shadows", shadows_on)
+	cfg.set_value("game", "high", high_quality)
+	cfg.set_value("game", "crowd", crowd_on)
+	cfg.save("user://settings.cfg")
+
+func _apply_quality() -> void:
+	AudioServer.set_bus_mute(AudioServer.get_bus_index("Master"), not sound_on)
+	if stadium != null:
+		stadium.apply_quality(shadows_on, high_quality, crowd_on)
+	var vp = get_viewport()
+	if vp != null:
+		vp.scaling_3d_scale = 1.0 if high_quality else 0.8
+	_update_menu_labels()
+
+func _toggle_sound() -> void:
+	sound_on = not sound_on
+	_apply_quality()
+	_save_settings()
+
+func _toggle_shadows() -> void:
+	shadows_on = not shadows_on
+	_apply_quality()
+	_save_settings()
+
+func _toggle_quality() -> void:
+	high_quality = not high_quality
+	_apply_quality()
+	_save_settings()
+
+func _toggle_crowd() -> void:
+	crowd_on = not crowd_on
+	_apply_quality()
+	_save_settings()
+
+# ---------- autotest (headless CI) ----------
+
+func _run_autotest() -> void:
+	await get_tree().process_frame
+	var chars_found = 0
+	for i in range(models.CHAR_COUNT):
+		if models.has_char(i):
+			chars_found += 1
+	var anim_list = []
+	var anim_map = {}
+	if match.players.size() > 0:
+		var p0 = match.players[0]
+		if p0.anim != null:
+			anim_list = p0.anim.get_animation_list()
+			anim_map = p0.anim_map
+	print("AUTOTEST assets chars=", chars_found, " anim_clips=", str(anim_list))
+	print("AUTOTEST anim_map=", str(anim_map))
+	print("AUTOTEST textures ball=", models.gen_texture("ball") != null, " grass=", models.texture("grass_color") != null, " crowd=", models.gen_texture("crowd") != null)
+	_start_match()
+	await get_tree().create_timer(0.3).timeout
+	state = "play"
+	match.start_play()
+	if controls != null:
+		controls.enabled = true
+	await get_tree().create_timer(0.5).timeout
+	var pcount = match.players.size()
+	match.ball_owner = null
+	match.ball_vel = Vector3.ZERO
+	match.ball_pos = Vector3(match.FX + 0.2, 0.5, 0.0)
+	await get_tree().create_timer(0.4).timeout
+	var s1 = match.score[0]
+	await get_tree().create_timer(3.2).timeout
+	match.time_left = 0.35
+	await get_tree().create_timer(1.5).timeout
+	print("AUTOTEST players=", pcount, " score=", s1, " full_score=", match.score[0], " state=", state)
+	if pcount == 8 and s1 == 1 and state == "ended":
+		print("AUTOTEST PASS")
+	else:
+		print("AUTOTEST FAIL")
+	get_tree().quit(0)
