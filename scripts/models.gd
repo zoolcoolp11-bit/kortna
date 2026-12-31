@@ -322,7 +322,10 @@ func _surface_role(mi: MeshInstance3D, i: int) -> String:
 		return "sock"
 	if _has_any(hint, ["short", "pant", "trunk", "waist"]):
 		return "shorts"
-	if _has_any(hint, ["shirt", "jersey", "top", "torso", "chest", "kit", "vest", "singlet", "jacket", "hoodie"]):
+	if _has_any(hint, ["kit", "shirt", "jersey", "top", "torso", "chest", "vest", "singlet", "jacket", "hoodie"]):
+		# on the vinish footballer "Kit_White" is the shorts/trim, "Kit_Red" the shirt
+		if _has_any(hint, ["white", "short", "pant"]):
+			return "shorts"
 		return "shirt"
 	# geometry fallback by height of the surface in the bind pose (model is 1.8 m)
 	var met = _surface_metric(mesh, i)

@@ -260,14 +260,14 @@ func _build_boards() -> void:
 		for i in range(6):
 			var x = -13.0 + 5.2 * float(i)
 			_add_box(Vector3(5.05, bh, 0.12), Vector3(x, bh * 0.5, WALL_Z * s), models.color_mat(colors[i % colors.size()], 0.7))
-			_add_label(texts[i % texts.size()], Vector3(x, bh * 0.5, (WALL_Z - 0.08) * s), PI if s > 0.0 else 0.0, 0.22)
+			_add_label(texts[i % texts.size()], Vector3(x, bh * 0.5, (WALL_Z - 0.08) * s), PI if s > 0.0 else 0.0, 0.0055)
 	for sx in [-1.0, 1.0]:
 		var s2 = float(sx)
 		for i in range(3):
 			var z = -6.0 + 6.0 * float(i)
 			_add_box(Vector3(0.12, 0.72, 5.7), Vector3(WALL_X * s2, 0.36, z), models.color_mat(colors[(i + 1) % colors.size()], 0.7))
 			var ry = -PI * 0.5 if s2 > 0.0 else PI * 0.5
-			_add_label(texts[(i + 2) % texts.size()], Vector3((WALL_X - 0.08) * s2, 0.36, z), ry, 0.22)
+			_add_label(texts[(i + 2) % texts.size()], Vector3((WALL_X - 0.08) * s2, 0.36, z), ry, 0.0055)
 
 func _crowd_quad(width: float, height: float, pos: Vector3, rot_y: float, tiles: float) -> void:
 	var q = MeshInstance3D.new()
