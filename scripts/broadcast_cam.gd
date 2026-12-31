@@ -6,13 +6,13 @@ extends Node
 
 var game = null
 var arena = null
-var _pos = Vector3(0.0, 24.0, 30.0)
+var _pos = Vector3(0.0, 25.0, 31.0)
 var _look = Vector3(0.0, 0.5, 0.0)
 var _ang = 0.0
 var _diag_done = false
 var _diag_frames = 0
 
-const PLAY_FOV = 40.0
+const PLAY_FOV = 38.0
 
 func _ready() -> void:
 	game = get_parent()
@@ -54,9 +54,9 @@ func play_targets() -> Array:
 	var bx = 0.0
 	if arena != null:
 		bx = float(arena.ball_pos.x)
-	var cx = clampf(bx * 0.16, -3.0, 3.0)
-	var lx = clampf(bx * 0.34, -4.5, 4.5)
-	return [Vector3(cx, 24.0, 30.0), Vector3(lx, 0.5, 0.0)]
+	var cx = clampf(bx * 0.14, -2.5, 2.5)
+	var lx = clampf(bx * 0.30, -3.5, 3.5)
+	return [Vector3(cx, 25.0, 31.0), Vector3(lx, 0.4, 0.0)]
 
 func goal_targets() -> Array:
 	var c = Vector3(0.0, 0.0, 0.0)
@@ -115,7 +115,7 @@ func shot(which: String) -> void:
 		_look = g[1]
 		_apply(_pos, _look, 42.0)
 	elif which == "result":
-		_apply(Vector3(0.0, 26.0, 31.0), Vector3(0.0, 0.5, 0.0), 42.0)
+		_apply(Vector3(0.0, 26.0, 32.0), Vector3(0.0, 0.5, 0.0), 40.0)
 
 # ---------- diagnostics (printed into the CI log) ----------
 
