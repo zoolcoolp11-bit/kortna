@@ -248,8 +248,9 @@ jobs:
             echo "no screenshots to commit"
             exit 0
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git config --global --add safe.directory "$(pwd)"
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
           git add screenshots/*.png
           if git diff --cached --quiet; then
             echo "screenshots unchanged"
@@ -309,7 +310,7 @@ jobs:
         with:
           tag_name: latest
           name: كورتنا (Kortna) - latest APK
-          body: Automatic build of the latest APK (debug, arm64) — 4v4 night-stadium football with CC0 Quaternius characters, ambientCG textures and CC0 audio.
+          body: Automatic build of the latest APK (debug, arm64) — 11v11 night-stadium football with team & formation selection (clubs and national teams), close chase camera, referee and CC0 Quaternius characters.
           files: |
             build/android/kortna-debug.apk
             ci_logs/autotest.log

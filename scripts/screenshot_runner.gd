@@ -87,6 +87,11 @@ func _run() -> void:
 	game._enter_menu()
 	await _wait(1.4)
 	await _wait_frames(4)
+	game.state = "frozen"
+	game.camera.global_position = Vector3(16.0, 9.5, 17.0)
+	game.camera.look_at(Vector3(0.0, 2.2, 0.0), Vector3.UP)
+	game.camera.fov = 56.0
+	await _wait_frames(3)
 	await _capture("01-main-menu.png")
 
 	# 2) Kickoff / gameplay: controlled player beside the ball at the centre spot
@@ -95,8 +100,8 @@ func _run() -> void:
 	game.state = "frozen"
 	game.arena.phase = "playing"
 	game.arena.reset_match()
-	var striker = _player(0, 3)
-	var opp_striker = _player(1, 3)
+	var striker = game.arena.center_forward(0)
+	var opp_striker = game.arena.center_forward(1)
 	game.arena.controlled = striker
 	game.arena.ball_owner = null
 	game.arena.ball_vel = Vector3.ZERO
@@ -123,7 +128,7 @@ func _run() -> void:
 	game.state = "frozen"
 	game.arena.reset_match()
 	game.arena.phase = "playing"
-	striker = _player(0, 3)
+	striker = game.arena.center_forward(0)
 	game.arena.controlled = striker
 	game.arena.ball_owner = null
 	game.arena.ball_lock = 0.5
@@ -142,14 +147,13 @@ func _run() -> void:
 		striker.set_physics_process(false)
 	var keeper = _player(1, 0)
 	if keeper != null:
-		var kyaw = atan2(12.15 - 13.2, 0.3 - 0.25)
-		keeper.set_pose(Vector3(13.2, 0.0, 0.25), kyaw)
+		keeper.set_pose(Vector3(13.2, 0.0, 0.25), atan2(12.15 - 13.2, 0.3 - 0.25))
+		keeper.set_physics_process(false)
 	var defender = _player(1, 1)
 	if defender != null:
-		var dyaw = atan2(12.15 - 12.1, 0.3 - 1.7)
-		defender.set_pose(Vector3(12.1, 0.0, 1.7), dyaw)
+		defender.set_pose(Vector3(12.1, 0.0, 1.7), atan2(12.15 - 12.1, 0.3 - 1.7))
 		defender.set_physics_process(false)
-	var mate = _player(0, 2)
+	var mate = _player(0, 7)
 	if mate != null:
 		mate.set_pose(Vector3(10.9, 0.0, -1.9), PI * 0.5)
 	game.arena._update_rings()
@@ -160,13 +164,13 @@ func _run() -> void:
 	await _wait_frames(3)
 	await _capture("03-shot-on-goal.png")
 
-	# 4) Goal celebration: real _on_goal(0) so banner, confetti and orbit camera run
+	# 4) Goal celebration: real _on_goal(0) so banner, confetti and celebrate animation run
 	for p in game.arena.players:
 		p.set_physics_process(true)
 	game.arena.reset_match()
 	game.state = "play"
 	game.arena.phase = "playing"
-	var scorer = _player(0, 3)
+	var scorer = game.arena.center_forward(0)
 	game.arena.controlled = scorer
 	game.arena.ball_owner = scorer
 	game.arena.ball_lock = 0.5
@@ -177,19 +181,27 @@ func _run() -> void:
 	game.arena.time_left = 52.0
 	game.arena.goal_t = 0.0
 	if scorer != null:
-		scorer.set_pose(Vector3(13.05, 0.0, 0.75), 0.0)
-	var m1 = _player(0, 1)
-	if m1 != null:
-		m1.set_pose(Vector3(11.6, 0.0, 2.5), 1.2)
-	var m2 = _player(0, 2)
-	if m2 != null:
-		m2.set_pose(Vector3(11.9, 0.0, -1.6), -1.2)
+		scorer.set_pose(Vector3(11.2, 0.0, 0.5), 0.0)
+	var mate1 = _player(0, 9)
+	if mate1 != null and mate1 != scorer:
+		mate1.set_pose(Vector3(9.8, 0.0, 2.1), 1.0)
+	var mate2 = _player(0, 8)
+	if mate2 != null and mate2 != scorer:
+		mate2.set_pose(Vector3(9.6, 0.0, -1.7), -1.0)
+	var mid = _player(0, 6)
+	if mid != null:
+		mid.set_pose(Vector3(10.0, 0.0, 0.4), 0.5)
 	game.arena._update_rings()
 	game.arena._update_ball_visuals(0.0)
+	_set_controls(true)
 	game.arena._on_goal(0)
-	await _wait(0.6)
-	await _capture("04-goal-celebration.png")
+	await _wait(0.35)
 	game.state = "frozen"
+	game.camera.global_position = Vector3(6.7, 3.1, 4.9)
+	game.camera.look_at(Vector3(11.0, 1.05, 0.45), Vector3.UP)
+	game.camera.fov = 52.0
+	await _wait_frames(2)
+	await _capture("04-goal-celebration.png")
 
 	# 5) Result screen: real finish() so the win overlay appears
 	game.state = "play"

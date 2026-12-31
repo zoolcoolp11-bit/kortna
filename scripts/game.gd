@@ -4,6 +4,7 @@ extends Node3D
 static var autostart = false
 
 var models = null
+var teams = null
 var audio = null
 var stadium = null
 var arena = null
@@ -21,6 +22,10 @@ var cam_shake_amt = 0.0
 var menu_t = 0.0
 var orbit_angle = 0.0
 
+var user_team_id = "sudan"
+var opp_team_id = "brazil"
+var formation_choice = "4-3-3"
+
 var sfx_players: Array = []
 var sfx_idx = 0
 var crowd_player: AudioStreamPlayer = null
@@ -32,6 +37,13 @@ var menu_panel: PanelContainer = null
 var title_label: Label = null
 var settings_root: Control = null
 var about_root: Control = null
+var team_panel_root: Control = null
+var team_grid: GridContainer = null
+var team_header: Label = null
+var team_tab = 0
+var formation_view = null
+var formation_info: Label = null
+var formation_buttons: Array = []
 var overlay_layer: CanvasLayer = null
 var overlay_root: Control = null
 var overlay_vbox: VBoxContainer = null
@@ -45,9 +57,11 @@ var _shoot_charging = false
 var _shoot_time = 0.0
 var _prev_space = false
 var _prev_pass = false
+var _prev_through = false
 
 func _ready() -> void:
 	models = load("res://scripts/models.gd").new()
+	teams = load("res://scripts/teams.gd").new()
 	audio = load("res://scripts/audio_bank.gd").new()
 	ui_font = _load_font()
 	_load_settings()
@@ -180,11 +194,11 @@ func _label(text: String, fs: int, color: Color, align = HORIZONTAL_ALIGNMENT_CE
 
 func _panel_style() -> StyleBoxFlat:
 	var psb = StyleBoxFlat.new()
-	psb.bg_color = Color(0.025, 0.045, 0.075, 0.85)
+	psb.bg_color = Color(0.025, 0.045, 0.075, 0.88)
 	psb.border_color = Color(0.95, 0.78, 0.38, 0.75)
 	psb.set_border_width_all(2)
 	psb.set_corner_radius_all(18)
-	psb.set_content_margin_all(30)
+	psb.set_content_margin_all(26)
 	return psb
 
 func _build_menu() -> void:
@@ -218,36 +232,228 @@ func _build_menu() -> void:
 	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	hb.add_child(spacer)
 	var vb = VBoxContainer.new()
-	vb.add_theme_constant_override("separation", 12)
+	vb.add_theme_constant_override("separation", 10)
 	menu_panel.add_child(vb)
-	title_label = _label("كورتنا", 108, Color(1.0, 0.86, 0.45))
+	title_label = _label("كورتنا", 100, Color(1.0, 0.86, 0.45))
 	title_label.add_theme_constant_override("outline_size", 12)
 	vb.add_child(title_label)
-	vb.add_child(_label("ملعب الحلة — كرة قدم ٤ ضد ٤", 26, Color(0.95, 0.92, 0.84)))
-	vb.add_child(_label("ليل تحت الكشافات • دقيقتين • من يفرض قدمه؟", 18, Color(0.72, 0.82, 0.95)))
+	vb.add_child(_label("ملعب الحلة — كرة قدم ١١ ضد ١١", 24, Color(0.95, 0.92, 0.84)))
+	vb.add_child(_label("ليل تحت الكشافات • دقيقتين • من يفرض قدمه؟", 17, Color(0.72, 0.82, 0.95)))
 	var gap = Control.new()
-	gap.custom_minimum_size = Vector2(0, 8)
+	gap.custom_minimum_size = Vector2(0, 6)
 	vb.add_child(gap)
 	var b_start = Button.new()
 	b_start.text = "ابدأ المباراة"
-	_style_button(b_start, 34, true)
+	_style_button(b_start, 32, true)
 	b_start.pressed.connect(_on_start_pressed)
 	vb.add_child(b_start)
+	var b_team = Button.new()
+	b_team.text = "الفريق والخطة"
+	_style_button(b_team, 24, false)
+	b_team.pressed.connect(_show_teams)
+	vb.add_child(b_team)
 	var b_set = Button.new()
 	b_set.text = "الإعدادات"
-	_style_button(b_set, 26, false)
+	_style_button(b_set, 24, false)
 	b_set.pressed.connect(_show_settings)
 	vb.add_child(b_set)
 	var b_about = Button.new()
 	b_about.text = "حول اللعبة"
-	_style_button(b_about, 26, false)
+	_style_button(b_about, 24, false)
 	b_about.pressed.connect(_show_about)
 	vb.add_child(b_about)
-	vb.add_child(_label("نسخة 1.0 — من صنع Pally لأبوبكر", 15, Color(0.65, 0.7, 0.78)))
+	vb.add_child(_label("نسخة 1.1 — من صنع Pally لأبوبكر", 14, Color(0.65, 0.7, 0.78)))
 	settings_root = _build_settings_panel()
 	menu_layer.add_child(settings_root)
 	about_root = _build_about_panel()
 	menu_layer.add_child(about_root)
+	team_panel_root = _build_team_panel()
+	menu_layer.add_child(team_panel_root)
+
+func _kit_text_color(c: Color) -> Color:
+	if c.get_luminance() > 0.58:
+		return Color(0.06, 0.06, 0.08)
+	return Color(0.98, 0.98, 0.98)
+
+func _team_button_style(c: Color, selected: bool) -> StyleBoxFlat:
+	var sb = StyleBoxFlat.new()
+	sb.bg_color = c.darkened(0.05)
+	if selected:
+		sb.border_color = Color(1.0, 0.86, 0.45, 1.0)
+		sb.set_border_width_all(4)
+	else:
+		sb.border_color = Color(1, 1, 1, 0.25)
+		sb.set_border_width_all(1)
+	sb.set_corner_radius_all(10)
+	sb.set_content_margin_all(6)
+	return sb
+
+func _build_team_panel() -> Control:
+	var root = Control.new()
+	root.visible = false
+	root.mouse_filter = Control.MOUSE_FILTER_STOP
+	var bg = ColorRect.new()
+	bg.color = Color(0.01, 0.02, 0.04, 0.90)
+	root.add_child(bg)
+	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var center = CenterContainer.new()
+	root.add_child(center)
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var panel = PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", _panel_style())
+	panel.custom_minimum_size = Vector2(1080, 0)
+	center.add_child(panel)
+	var vb = VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 10)
+	panel.add_child(vb)
+	vb.add_child(_label("الفريق والخطة", 38, Color(1.0, 0.86, 0.45)))
+	team_header = _label("", 19, Color(0.95, 0.92, 0.84))
+	vb.add_child(team_header)
+	var hb = HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 18)
+	vb.add_child(hb)
+	var left = VBoxContainer.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.add_theme_constant_override("separation", 8)
+	hb.add_child(left)
+	var tabs = HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 8)
+	left.add_child(tabs)
+	var t_user = Button.new()
+	t_user.text = "فريقك"
+	_style_button(t_user, 22, true)
+	t_user.custom_minimum_size = Vector2(0, 46)
+	t_user.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t_user.pressed.connect(_set_team_tab.bind(0))
+	tabs.add_child(t_user)
+	var t_opp = Button.new()
+	t_opp.text = "الخصم"
+	_style_button(t_opp, 22, false)
+	t_opp.custom_minimum_size = Vector2(0, 46)
+	t_opp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t_opp.pressed.connect(_set_team_tab.bind(1))
+	tabs.add_child(t_opp)
+	team_grid = GridContainer.new()
+	team_grid.columns = 2
+	team_grid.add_theme_constant_override("h_separation", 8)
+	team_grid.add_theme_constant_override("v_separation", 6)
+	left.add_child(team_grid)
+	var right = VBoxContainer.new()
+	right.custom_minimum_size = Vector2(390, 0)
+	right.add_theme_constant_override("separation", 8)
+	hb.add_child(right)
+	right.add_child(_label("الخطة", 24, Color(1.0, 0.86, 0.45)))
+	var frow = HBoxContainer.new()
+	frow.add_theme_constant_override("separation", 6)
+	right.add_child(frow)
+	for fname in teams.FORMATION_NAMES:
+		var fb = Button.new()
+		fb.text = String(fname)
+		_style_button(fb, 20, false)
+		fb.custom_minimum_size = Vector2(0, 40)
+		fb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		fb.pressed.connect(_on_formation_pressed.bind(String(fname)))
+		frow.add_child(fb)
+		formation_buttons.append(fb)
+	formation_view = load("res://scripts/formation_view.gd").new()
+	formation_view.custom_minimum_size = Vector2(380, 250)
+	formation_view.ui_font = ui_font
+	right.add_child(formation_view)
+	formation_info = _label("", 17, Color(0.9, 0.9, 0.86))
+	formation_info.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	formation_info.custom_minimum_size = Vector2(370, 0)
+	right.add_child(formation_info)
+	var back = Button.new()
+	back.text = "رجوع"
+	_style_button(back, 23, true)
+	back.custom_minimum_size = Vector2(0, 46)
+	back.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	back.pressed.connect(_hide_sub_panels)
+	vb.add_child(back)
+	_refresh_team_panel()
+	return root
+
+func _refresh_team_panel() -> void:
+	if team_grid == null:
+		return
+	for c in team_grid.get_children():
+		team_grid.remove_child(c)
+		c.queue_free()
+	var active_id = user_team_id if team_tab == 0 else opp_team_id
+	for t in teams.TEAMS:
+		var b = Button.new()
+		b.text = String(t["name"])
+		_style_button(b, 17, false)
+		b.custom_minimum_size = Vector2(0, 40)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var tc = _kit_text_color(t["shirt"])
+		b.add_theme_color_override("font_color", tc)
+		b.add_theme_color_override("font_hover_color", tc)
+		b.add_theme_color_override("font_pressed_color", tc)
+		var sel = (String(t["id"]) == active_id)
+		b.add_theme_stylebox_override("normal", _team_button_style(t["shirt"], sel))
+		var sbh = _team_button_style(t["shirt"].lightened(0.12), sel)
+		b.add_theme_stylebox_override("hover", sbh)
+		b.add_theme_stylebox_override("pressed", sbh)
+		b.pressed.connect(_on_team_pressed.bind(String(t["id"])))
+		team_grid.add_child(b)
+	var ut = teams.team_by_id(user_team_id)
+	var ot = teams.team_by_id(opp_team_id)
+	if team_header != null:
+		var side = "فريقك" if team_tab == 0 else "الخصم"
+		team_header.text = "فريقك: %s  •  الخصم: %s  •  الخطة: %s  |  تعديل: %s" % [ut["name"], ot["name"], formation_choice, side]
+	if formation_view != null:
+		formation_view.slots = teams.slots_for(formation_choice)
+		formation_view.shirt_color = ut["shirt"]
+		formation_view.shorts_color = ut["shorts"]
+		formation_view.queue_redraw()
+	if formation_info != null:
+		var slots = teams.slots_for(formation_choice)
+		var c_gk = 0
+		var c_def = 0
+		var c_mid = 0
+		var c_fwd = 0
+		for sl in slots:
+			var r = String(sl[0])
+			if r == "GK":
+				c_gk += 1
+			elif r == "DEF":
+				c_def += 1
+			elif r == "MID":
+				c_mid += 1
+			else:
+				c_fwd += 1
+		formation_info.text = "التشكيلة الأساسية: %s حارس • %s دفاع • %s وسط • %s هجوم" % [_ar(c_gk), _ar(c_def), _ar(c_mid), _ar(c_fwd)]
+	for i in range(formation_buttons.size()):
+		var fb = formation_buttons[i]
+		var is_sel = (String(teams.FORMATION_NAMES[i]) == formation_choice)
+		_style_button(fb, 20, is_sel)
+		fb.custom_minimum_size = Vector2(0, 40)
+		fb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+func _set_team_tab(i: int) -> void:
+	team_tab = i
+	play_sfx("click", -10.0)
+	_refresh_team_panel()
+
+func _on_team_pressed(id: String) -> void:
+	if team_tab == 0:
+		if id == opp_team_id:
+			opp_team_id = user_team_id
+		user_team_id = id
+	else:
+		if id == user_team_id:
+			user_team_id = opp_team_id
+		opp_team_id = id
+	play_sfx("click", -8.0)
+	_save_settings()
+	_refresh_team_panel()
+
+func _on_formation_pressed(fname: String) -> void:
+	formation_choice = fname
+	play_sfx("click", -8.0)
+	_save_settings()
+	_refresh_team_panel()
 
 func _build_settings_panel() -> Control:
 	var root = Control.new()
@@ -266,7 +472,7 @@ func _build_settings_panel() -> Control:
 	var vb = VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 12)
 	panel.add_child(vb)
-	vb.add_child(_label("الإعدادات", 46, Color(1.0, 0.86, 0.45)))
+	vb.add_child(_label("الإعدادات", 44, Color(1.0, 0.86, 0.45)))
 	btn_sound = Button.new()
 	_style_button(btn_sound, 24, false)
 	btn_sound.pressed.connect(_toggle_sound)
@@ -303,22 +509,24 @@ func _build_about_panel() -> Control:
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var panel = PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", _panel_style())
-	panel.custom_minimum_size = Vector2(680, 0)
+	panel.custom_minimum_size = Vector2(700, 0)
 	center.add_child(panel)
 	var vb = VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 10)
 	panel.add_child(vb)
-	vb.add_child(_label("حول اللعبة", 44, Color(1.0, 0.86, 0.45)))
-	var txt = "كورتنا — كرة قدم ٤ ضد ٤ في ملعب ليلي.\n\n"
+	vb.add_child(_label("حول اللعبة", 42, Color(1.0, 0.86, 0.45)))
+	var txt = "كورتنا — كرة قدم ١١ ضد ١١ في ملعب ليلي.\n\n"
+	txt += "اختر فريقك والخصم (أندية ومنتخبات) والخطة: 4-3-3 أو 4-4-2 أو 3-5-2.\n"
+	txt += "حكم يرافق اللعب + صافرة + جمهور مدرجات.\n\n"
 	txt += "الشخصيات: حزمة Ultimate Animated Character Pack من Quaternius (CC0).\n"
 	txt += "التكسترات: ambientCG (CC0).\n"
 	txt += "أصوات: OpenGameArt CC0 و Wikimedia Commons، والباقي مولّد بالكود.\n"
 	txt += "الخط: Noto Kufi Arabic (OFL) / Droid Kufi (Apache 2.0).\n\n"
-	txt += "تحكم: عصا يسار للحركة، «تسديد» (اضغط مطولاً لقوة أكبر)، «تمرير»، «سرعة».\n"
-	txt += "كيبورد: WASD + مسافة + E + Shift."
-	var body = _label(txt, 20, Color(0.9, 0.88, 0.8), HORIZONTAL_ALIGNMENT_RIGHT)
+	txt += "تحكم: عصا يسار للحركة، «شوت» (اضغط مطولاً لقوة أكبر)، «باصي»، «طويلة»، «رقعة».\n"
+	txt += "كيبورد: WASD + مسافة شوت + E باصي + Q طويلة + Shift رقعة."
+	var body = _label(txt, 18, Color(0.9, 0.88, 0.8), HORIZONTAL_ALIGNMENT_RIGHT)
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	body.custom_minimum_size = Vector2(620, 0)
+	body.custom_minimum_size = Vector2(640, 0)
 	vb.add_child(body)
 	var back = Button.new()
 	back.text = "رجوع"
@@ -354,11 +562,11 @@ func _show_overlay(title: String, subtitle: String, body: String, buttons: Array
 	for c in overlay_vbox.get_children():
 		overlay_vbox.remove_child(c)
 		c.queue_free()
-	overlay_vbox.add_child(_label(title, 48, Color(1.0, 0.86, 0.45)))
+	overlay_vbox.add_child(_label(title, 46, Color(1.0, 0.86, 0.45)))
 	if subtitle != "":
-		overlay_vbox.add_child(_label(subtitle, 24, Color(0.95, 0.92, 0.84)))
+		overlay_vbox.add_child(_label(subtitle, 23, Color(0.95, 0.92, 0.84)))
 	if body != "":
-		var bl = _label(body, 19, Color(0.9, 0.88, 0.8))
+		var bl = _label(body, 18, Color(0.9, 0.88, 0.8))
 		bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		bl.custom_minimum_size = Vector2(520, 0)
 		overlay_vbox.add_child(bl)
@@ -410,6 +618,8 @@ func _enter_menu() -> void:
 	menu_root.visible = true
 	settings_root.visible = false
 	about_root.visible = false
+	if team_panel_root != null:
+		team_panel_root.visible = false
 	overlay_root.visible = false
 	if controls != null:
 		controls.enabled = false
@@ -428,16 +638,30 @@ func _enter_menu() -> void:
 func _show_settings() -> void:
 	settings_root.visible = true
 	about_root.visible = false
+	if team_panel_root != null:
+		team_panel_root.visible = false
 	play_sfx("click", -10.0)
 
 func _show_about() -> void:
 	about_root.visible = true
 	settings_root.visible = false
+	if team_panel_root != null:
+		team_panel_root.visible = false
+	play_sfx("click", -10.0)
+
+func _show_teams() -> void:
+	if team_panel_root != null:
+		team_panel_root.visible = true
+	settings_root.visible = false
+	about_root.visible = false
+	_refresh_team_panel()
 	play_sfx("click", -10.0)
 
 func _hide_sub_panels() -> void:
 	settings_root.visible = false
 	about_root.visible = false
+	if team_panel_root != null:
+		team_panel_root.visible = false
 	play_sfx("click", -10.0)
 
 func _on_start_pressed() -> void:
@@ -447,13 +671,15 @@ func _on_start_pressed() -> void:
 func _start_match() -> void:
 	settings_root.visible = false
 	about_root.visible = false
+	if team_panel_root != null:
+		team_panel_root.visible = false
 	overlay_root.visible = false
 	if controls != null:
 		controls.enabled = false
 		controls.show_hud = true
 		controls.banner_t = 0.0
 		controls.reset_inputs()
-	arena.reset_match()
+	arena.apply_selection()
 	arena.phase = "idle"
 	state = "intro"
 	state_t = 0.0
@@ -463,7 +689,7 @@ func _start_match() -> void:
 	if crowd_player != null:
 		crowd_player.volume_db = -12.0
 	camera.fov = 62.0
-	camera.global_position = Vector3(26, 15, 13)
+	camera.global_position = Vector3(22, 12, 12)
 	camera.look_at(Vector3(0, 2.0, 0), Vector3.UP)
 
 func _restart_match() -> void:
@@ -544,6 +770,8 @@ func _collect_input(delta: float) -> void:
 			arena.human_shoot(power)
 		if controls.consume_pass():
 			arena.human_pass()
+		if controls.consume_through():
+			arena.human_through()
 	var space = Input.is_key_pressed(KEY_SPACE)
 	if space and not _prev_space:
 		_shoot_charging = true
@@ -557,6 +785,10 @@ func _collect_input(delta: float) -> void:
 	if e_key and not _prev_pass:
 		arena.human_pass()
 	_prev_pass = e_key
+	var q_key = Input.is_key_pressed(KEY_Q)
+	if q_key and not _prev_through:
+		arena.human_through()
+	_prev_through = q_key
 	if _shoot_charging:
 		_shoot_time += delta
 		if _shoot_time > 1.5:
@@ -564,18 +796,18 @@ func _collect_input(delta: float) -> void:
 			arena.human_shoot(1.2)
 
 func _update_intro_camera() -> void:
-	var k = clampf(state_t / 2.4, 0.0, 1.0)
+	var k = clampf(state_t / 2.2, 0.0, 1.0)
 	var e = k * k * (3.0 - 2.0 * k)
 	var focus = Vector3.ZERO
 	if arena.controlled != null:
 		focus = arena.controlled.position
-	var p0 = Vector3(26, 15, 13)
-	var p1 = Vector3(focus.x - 8.8, 5.6, focus.z * 0.55)
+	var p0 = Vector3(22, 12, 12)
+	var p1 = Vector3(focus.x - 6.2, 3.6, focus.z * 0.6)
 	camera.global_position = p0.lerp(p1, e)
 	var l0 = Vector3(0, 2.0, 0)
-	var l1 = Vector3(focus.x + 3.2, 1.0, focus.z * 0.72)
+	var l1 = Vector3(focus.x + 4.4, 1.1, focus.z * 0.82)
 	camera.look_at(l0.lerp(l1, e), Vector3.UP)
-	if state_t > 2.5:
+	if state_t > 2.2:
 		state = "play"
 		state_t = 0.0
 		arena.start_play()
@@ -590,24 +822,27 @@ func _update_play_camera(delta: float) -> void:
 	var focus = Vector3.ZERO
 	if arena.controlled != null:
 		focus = arena.controlled.position
-	focus = focus.lerp(arena.ball_pos, 0.22)
-	var cam_target = Vector3(clampf(focus.x - 8.8, -17.0, 6.0), 5.6, focus.z * 0.6)
+	var bd = Vector2(arena.ball_pos.x - focus.x, arena.ball_pos.z - focus.z).length()
+	focus = focus.lerp(arena.ball_pos, 0.24)
+	var back = 5.3 + clampf(bd * 0.16, 0.0, 1.4)
+	var side = clampf(focus.z * 0.62, -4.8, 4.8)
+	var cam_target = Vector3(clampf(focus.x - back, -17.5, 10.0), 3.3, side)
 	var cp = camera.global_position
-	var np = cp.lerp(cam_target, clampf(delta * 4.5, 0.0, 1.0))
+	var np = cp.lerp(cam_target, clampf(delta * 5.5, 0.0, 1.0))
 	if cam_shake_amt > 0.0:
 		np += Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), 0.0) * cam_shake_amt
 	camera.global_position = np
-	camera.look_at(Vector3(focus.x + 3.2, 1.0, focus.z * 0.72), Vector3.UP)
-	camera.fov = 60.0
+	camera.look_at(Vector3(focus.x + 4.6, 1.15, focus.z * 0.84), Vector3.UP)
+	camera.fov = 58.0
 
 func _update_goal_camera(delta: float) -> void:
 	var center = arena.ball_pos
 	if arena.scorer != null:
 		center = arena.scorer.position
-	orbit_angle += delta * 1.4
-	var r = 5.2
-	camera.global_position = Vector3(center.x + cos(orbit_angle) * r, 2.4, center.z + sin(orbit_angle) * r)
-	camera.look_at(center + Vector3(0, 1.1, 0), Vector3.UP)
+	orbit_angle += delta * 1.3
+	var r = 6.0
+	camera.global_position = Vector3(center.x + cos(orbit_angle) * r, 2.9, center.z + sin(orbit_angle) * r)
+	camera.look_at(center + Vector3(0, 1.05, 0), Vector3.UP)
 	camera.fov = 52.0
 
 func _update_hud() -> void:
@@ -633,11 +868,11 @@ func _physics_process(delta: float) -> void:
 	if state == "menu":
 		menu_t += delta
 		orbit_angle += delta * 0.085
-		var r = 23.0
-		var cy = 8.6 + sin(menu_t * 0.25) * 1.2
-		camera.global_position = Vector3(cos(orbit_angle) * r - 2.0, cy, sin(orbit_angle) * r * 0.72)
+		var r = 18.0
+		var cy = 8.4 + sin(menu_t * 0.25) * 0.8
+		camera.global_position = Vector3(cos(orbit_angle) * r - 1.0, cy, sin(orbit_angle) * r * 0.7)
 		camera.look_at(Vector3(0, 2.4, 0), Vector3.UP)
-		camera.fov = 58.0
+		camera.fov = 56.0
 	elif state == "intro":
 		_update_intro_camera()
 	elif state == "play":
@@ -650,9 +885,9 @@ func _physics_process(delta: float) -> void:
 		_update_hud()
 	elif state == "ended":
 		orbit_angle += delta * 0.12
-		var r2 = 17.0
-		camera.global_position = Vector3(cos(orbit_angle) * r2, 7.0, sin(orbit_angle) * r2 * 0.8)
-		camera.look_at(Vector3(0, 1.2, 0), Vector3.UP)
+		var r2 = 14.0
+		camera.global_position = Vector3(cos(orbit_angle) * r2, 6.2, sin(orbit_angle) * r2 * 0.8)
+		camera.look_at(Vector3(0, 1.4, 0), Vector3.UP)
 
 func _on_goal_scored(team: int) -> void:
 	if controls != null:
@@ -714,6 +949,7 @@ func _on_match_ended() -> void:
 		controls.banner_t = 0.0
 	var title = "تعادل"
 	var body = "المباراة الجاية أحسن."
+	play_sfx("whistle", -5.0)
 	if arena.score[0] > arena.score[1]:
 		title = "فوز!"
 		body = "أحسنت! كورتنا في ملعبنا."
@@ -721,8 +957,6 @@ func _on_match_ended() -> void:
 	elif arena.score[0] < arena.score[1]:
 		title = "خسارة"
 		play_sfx("lose", -2.0)
-	else:
-		play_sfx("whistle", -4.0)
 	var sub = "فريقك %s - %s الخصم" % [_ar(arena.score[0]), _ar(arena.score[1])]
 	_show_overlay(title, sub, body, [
 		{"text": "العب تاني", "cb": _restart_match},
@@ -738,6 +972,13 @@ func _load_settings() -> void:
 		shadows_on = bool(cfg.get_value("game", "shadows", true))
 		high_quality = bool(cfg.get_value("game", "high", true))
 		crowd_on = bool(cfg.get_value("game", "crowd", true))
+		user_team_id = String(cfg.get_value("game", "user_team", user_team_id))
+		opp_team_id = String(cfg.get_value("game", "opp_team", opp_team_id))
+		formation_choice = String(cfg.get_value("game", "formation", formation_choice))
+	if user_team_id == opp_team_id:
+		opp_team_id = "brazil" if user_team_id != "brazil" else "argentina"
+	if not teams.FORMATIONS.has(formation_choice):
+		formation_choice = "4-3-3"
 
 func _save_settings() -> void:
 	var cfg = ConfigFile.new()
@@ -745,6 +986,9 @@ func _save_settings() -> void:
 	cfg.set_value("game", "shadows", shadows_on)
 	cfg.set_value("game", "high", high_quality)
 	cfg.set_value("game", "crowd", crowd_on)
+	cfg.set_value("game", "user_team", user_team_id)
+	cfg.set_value("game", "opp_team", opp_team_id)
+	cfg.set_value("game", "formation", formation_choice)
 	cfg.save("user://settings.cfg")
 
 func _apply_quality() -> void:
@@ -753,7 +997,7 @@ func _apply_quality() -> void:
 		stadium.apply_quality(shadows_on, high_quality, crowd_on)
 	var vp = get_viewport()
 	if vp != null:
-		vp.scaling_3d_scale = 1.0 if high_quality else 0.8
+		vp.scaling_3d_scale = 1.0 if high_quality else 0.7
 	_update_menu_labels()
 
 func _toggle_sound() -> void:
@@ -811,7 +1055,7 @@ func _run_autotest() -> void:
 	arena.time_left = 0.35
 	await get_tree().create_timer(1.5).timeout
 	print("AUTOTEST players=", pcount, " score=", s1, " full_score=", arena.score[0], " state=", state)
-	if pcount == 8 and s1 == 1 and state == "ended":
+	if pcount == 22 and s1 == 1 and state == "ended":
 		print("AUTOTEST PASS")
 	else:
 		print("AUTOTEST FAIL")
