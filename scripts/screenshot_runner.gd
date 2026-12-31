@@ -78,9 +78,11 @@ func _set_controls(on) -> void:
 		game.controls.banner_t = 0.0
 		game.controls.reset_inputs()
 
-func _snap_camera() -> void:
+func _shot(which) -> void:
 	game.cam_shake_amt = 0.0
-	game._update_play_camera(1.0)
+	var ctl = game.get_node_or_null("BroadcastCam")
+	if ctl != null:
+		ctl.shot(which)
 
 func _run() -> void:
 	# 1) Main menu
@@ -88,9 +90,7 @@ func _run() -> void:
 	await _wait(1.4)
 	await _wait_frames(4)
 	game.state = "frozen"
-	game.camera.global_position = Vector3(24.0, 22.0, 26.0)
-	game.camera.look_at(Vector3(0.0, 3.0, 0.0), Vector3.UP)
-	game.camera.fov = 50.0
+	_shot("menu")
 	await _wait_frames(3)
 	await _capture("01-main-menu.png")
 
@@ -120,7 +120,7 @@ func _run() -> void:
 	game.arena._update_ball_visuals(0.0)
 	_set_controls(true)
 	game._update_hud()
-	_snap_camera()
+	_shot("play")
 	await _wait_frames(4)
 	await _capture("02-kickoff.png")
 
@@ -157,7 +157,7 @@ func _run() -> void:
 	game.arena._update_ball_visuals(0.0)
 	_set_controls(true)
 	game._update_hud()
-	_snap_camera()
+	_shot("play")
 	await _wait_frames(3)
 	await _capture("03-shot-on-goal.png")
 
@@ -201,10 +201,8 @@ func _run() -> void:
 	game.arena._on_goal(0)
 	await _wait(0.35)
 	game.state = "frozen"
-	game.camera.global_position = Vector3(4.5, 12.0, 12.5)
-	game.camera.look_at(Vector3(11.3, 0.8, 0.5), Vector3.UP)
-	game.camera.fov = 42.0
-	await _wait_frames(2)
+	_shot("celebration")
+	await _wait_frames(3)
 	await _capture("04-goal-celebration.png")
 
 	# 5) Result screen
@@ -216,6 +214,8 @@ func _run() -> void:
 	game._update_hud()
 	game.arena.finish()
 	await _wait(0.45)
+	game.state = "frozen"
+	_shot("result")
 	await _wait_frames(3)
 	await _capture("05-result-screen.png")
 
