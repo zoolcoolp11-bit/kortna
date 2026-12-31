@@ -111,21 +111,7 @@ jobs:
             fi
           done
           if [ -f assets/models/footballer.glb ]; then
-            python3 - <<'PYLOG'
-import json, struct
-data=open('assets/models/footballer.glb','rb').read()
-ln=struct.unpack('<I', data[12:16])[0]
-j=json.loads(data[20:20+ln])
-print('GLB nodes:', [n.get('name') for n in j.get('nodes',[])][:50])
-print('GLB materials:', [m.get('name') for m in j.get('materials',[])])
-print('GLB meshes:', [(m.get('name'), len(m.get('primitives',[]))) for m in j.get('meshes',[])])
-print('GLB animations:', [a.get('name') for a in j.get('animations',[])])
-for a in j.get('animations',[]):
-    print(' anim', a.get('name'), 'channels', len(a.get('channels',[])))
-for m in j.get('meshes',[]):
-    for p in m.get('primitives',[]):
-        print(' prim mat', p.get('material'), 'attrs', list(p.get('attributes',{}).keys()))
-PYLOG
+            python3 tools/inspect_glb.py assets/models/footballer.glb || true
           else
             echo "real footballer model skipped"
           fi
@@ -334,10 +320,8 @@ PYLOG
           cp /tmp/screenshots.log ci_logs/screenshots.log
           (
             ls -la assets/models textures audio build/android 2>&1 || true
-            echo "== names in char_1.glb =="
-            grep -a -o '"name":"[^"]*"' assets/models/char_1.glb 2>/dev/null | head -40 || true
-            echo "== textures in char_1.glb =="
-            grep -a -o '"images":\[[^]]*\]' assets/models/char_1.glb 2>/dev/null | head -5 || true
+            echo "== footballer.glb info =="
+            python3 tools/inspect_glb.py assets/models/footballer.glb 2>/dev/null | head -30 || true
           ) > ci_logs/assets.txt
           tail -n 40 ci_logs/autotest.log
 
