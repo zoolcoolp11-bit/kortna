@@ -280,12 +280,24 @@ func _crowd_quad(width: float, height: float, pos: Vector3, rot_y: float, tiles:
 	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(q)
 
+func _crowd_flat(width: float, depth: float, pos: Vector3, tiles: float) -> void:
+	var q = MeshInstance3D.new()
+	var qm = QuadMesh.new()
+	qm.size = Vector2(width, depth)
+	q.mesh = qm
+	q.material_override = models.crowd_material(tiles)
+	q.position = pos
+	q.rotation.x = -PI * 0.5
+	q.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(q)
+
 func _build_stands() -> void:
-	var step_mat = models.color_mat(Color(0.060, 0.064, 0.074), 0.95)
+	var step_mat = models.color_mat(Color(0.070, 0.074, 0.086), 0.95)
 	var wall_mat = models.color_mat(Color(0.040, 0.043, 0.052), 0.92)
 	var long_len = 54.0
 	var side_len = 46.0
-	# near side (camera side): low stand, 6 rows so it never blocks the pitch
+	# near side (camera side): low stand, 6 rows so it never blocks the pitch;
+	# seated crowd lies flat on each tread so the broadcast view sees a packed block
 	var near_rows = 6
 	var near_d = 1.0
 	var near_rise = 0.56
@@ -294,9 +306,7 @@ func _build_stands() -> void:
 		var ytop = 0.35 + float(i + 1) * near_rise
 		var zc = near_front + (float(i) + 0.5) * near_d
 		_add_box(Vector3(long_len, ytop, near_d), Vector3(0.0, ytop * 0.5, zc), step_mat, null, true)
-		_crowd_quad(long_len, 0.88, Vector3(0.0, ytop - 0.30, near_front + float(i) * near_d - 0.03), PI, long_len / 8.8)
-		# spectators standing on the tread, seen from behind the near stand
-		_crowd_quad(long_len, 0.92, Vector3(0.0, ytop + 0.34, near_front + (float(i) + 1.0) * near_d - 0.10), 0.0, long_len / 8.8)
+		_crowd_flat(long_len, near_d * 0.94, Vector3(0.0, ytop + 0.02, zc), long_len / 3.0)
 	_add_box(Vector3(long_len, 4.6, 0.5), Vector3(0.0, 2.3, near_front + float(near_rows) * near_d + 0.30), wall_mat, null, true)
 	# far side: bigger stand, 12 rows
 	var far_rows = 12
