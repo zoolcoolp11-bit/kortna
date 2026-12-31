@@ -1,6 +1,5 @@
 extends Node3D
-# A footballer: rigged CC0 humanoid with real animations (or procedural fallback),
-# movement, stamina, kick and celebration.
+# A footballer: rigged realistic model with animations, movement, stamina, kick and celebration.
 
 var game = null
 var team = 0
@@ -20,7 +19,7 @@ var sprint_speed = 7.0
 var stamina = 100.0
 var velocity = Vector3.ZERO
 var facing = 0.0
-var model_scale = 0.92
+var model_scale = 0.98
 
 var anim: AnimationPlayer = null
 var skeleton: Skeleton3D = null
@@ -83,10 +82,9 @@ func _add_blob_shadow() -> void:
 func set_kit(kit: Color, shorts: Color) -> void:
 	team_color = kit
 	if rig != null and game != null and game.models != null:
-		var applied = game.models.retint_character(rig, kit, shorts)
+		game.models.retint_character(rig, kit, shorts)
 		if bib != null:
 			bib.material_override = game.models.color_mat(kit, 0.85)
-			bib.visible = not applied
 
 func _add_ring() -> void:
 	ring = MeshInstance3D.new()
@@ -138,10 +136,10 @@ func _pick_anim(cands: Array) -> String:
 
 func _build_anim_map() -> void:
 	anim_map["idle"] = _pick_anim(["idle_loop", "idle"])
-	anim_map["run"] = _pick_anim(["jog_fwd", "walk", "run"])
-	anim_map["sprint"] = _pick_anim(["sprint", "jog_fwd", "run", "walk"])
-	anim_map["kick"] = _pick_anim(["punch", "swordslash", "shoot_onehanded", "kick", "slide", "melee_hook", "overhandthrow"])
-	anim_map["celebrate"] = _pick_anim(["victory", "dance", "yes"])
+	anim_map["run"] = _pick_anim(["walk", "jog_fwd", "run"])
+	anim_map["sprint"] = _pick_anim(["run", "sprint", "jog_fwd", "walk"])
+	anim_map["kick"] = _pick_anim(["shoot", "kick", "punch", "swordslash", "shoot_onehanded", "slide", "melee_hook", "overhandthrow"])
+	anim_map["celebrate"] = _pick_anim(["celebrate", "victory", "dance", "yes"])
 	var kn = String(anim_map.get("kick", ""))
 	if kn != "":
 		var ka = anim.get_animation(kn)
@@ -195,6 +193,9 @@ func set_pose(pos: Vector3, yaw: float) -> void:
 	stun_t = 0.0
 	decide_t = 0.0
 	cur_kind = ""
+	if rig != null:
+		rig.rotation.x = 0.0
+		rig.position.y = 0.0
 	if anim != null:
 		_play("idle")
 
@@ -251,16 +252,42 @@ func _physics_process(delta: float) -> void:
 
 	if anim != null:
 		anim.speed_scale = clampf(spd / 4.4, 0.75, 1.95)
-		if celebrate_t > 0.0:
+		var has_cele = String(anim_map.get("celebrate", "")) != ""
+		var has_kick = String(anim_map.get("kick", "")) != ""
+		if celebrate_t > 0.0 and has_cele:
 			_play("celebrate")
-		elif kick_t > 0.0:
+			if rig != null:
+				rig.rotation.x = 0.0
+				rig.position.y = 0.0
+		elif kick_t > 0.0 and has_kick:
 			_play("kick")
+			if rig != null:
+				rig.rotation.x = 0.0
+				rig.position.y = 0.0
+		elif celebrate_t > 0.0:
+			_play("idle")
+			if rig != null:
+				var p = clampf(1.0 - celebrate_t / 2.6, 0.0, 1.0)
+				rig.position.y = absf(sin(p * PI * 3.0)) * 0.30
+				rig.rotation.x = 0.0
+		elif kick_t > 0.0:
+			_play("idle")
+			if rig != null:
+				var k = 1.0 - clampf(kick_t / 0.42, 0.0, 1.0)
+				rig.rotation.x = -sin(k * PI) * 0.26
+				rig.position.y = absf(sin(k * PI)) * 0.04
 		elif spd > 0.7:
+			if rig != null:
+				rig.rotation.x = 0.0
+				rig.position.y = 0.0
 			if sprinting:
 				_play("sprint")
 			else:
 				_play("run")
 		else:
+			if rig != null:
+				rig.rotation.x = 0.0
+				rig.position.y = 0.0
 			_play("idle")
 	elif fallback and not limbs.is_empty():
 		if celebrate_t > 0.0:

@@ -9,6 +9,8 @@ var _tex = {}
 var _scenes = {}
 var _kit_cache = {}
 var _art = null
+var _football_scene = null
+var _football_checked = false
 
 func _art_ref():
 	if _art == null:
@@ -131,12 +133,12 @@ func grass_material() -> ShaderMaterial:
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform bool use_tex = false;
-uniform vec2 tiling = vec2(16.0, 11.0);
+uniform vec2 tiling = vec2(22.0, 15.0);
 void fragment() {
-	vec3 c = vec3(0.075, 0.235, 0.065);
-	if (use_tex) { c = texture(albedo_tex, UV * tiling).rgb; }
-	float s = step(0.5, fract(UV.x * 14.0));
-	c *= mix(0.80, 1.10, s);
+	vec3 c = vec3(0.045, 0.155, 0.050);
+	if (use_tex) { c = texture(albedo_tex, UV * tiling).rgb * vec3(0.56, 0.70, 0.52); }
+	float s = step(0.5, fract(UV.x * 18.0));
+	c *= mix(0.84, 1.08, s);
 	ALBEDO = c;
 	ROUGHNESS = 0.95;
 	SPECULAR = 0.05;
@@ -157,7 +159,7 @@ func crowd_material(uv_x = 8.0) -> StandardMaterial3D:
 	var m = StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.albedo_texture = gen_texture("crowd")
-	m.albedo_color = Color(0.82, 0.84, 0.9)
+	m.albedo_color = Color(1.05, 1.05, 1.1)
 	m.uv1_scale = Vector3(uv_x, 1.0, 1.0)
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mats[key] = m
@@ -179,22 +181,21 @@ func net_material(u_scale: float, v_scale: float) -> StandardMaterial3D:
 
 # ---------- characters ----------
 
+func football_scene():
+	if not _football_checked:
+		_football_checked = true
+		if ResourceLoader.exists("res://assets/models/footballer.glb"):
+			_football_scene = load("res://assets/models/footballer.glb")
+	return _football_scene
+
 func has_char(idx: int) -> bool:
 	return ResourceLoader.exists("res://assets/models/char_%d.glb" % (idx + 1))
 
 func char_scene(idx: int):
-	if _scenes.has(idx):
-		return _scenes[idx]
-	var scn = null
-	for i in range(CHAR_COUNT):
-		var k = (idx + i) % CHAR_COUNT
-		var p = "res://assets/models/char_%d.glb" % (k + 1)
-		if ResourceLoader.exists(p):
-			scn = load(p)
-			if scn != null:
-				break
-	_scenes[idx] = scn
-	return scn
+	var fb = football_scene()
+	if fb != null:
+		return fb
+	return null
 
 func find_anim_player(n: Node) -> AnimationPlayer:
 	if n is AnimationPlayer:
@@ -285,11 +286,12 @@ func retint_character(root: Node, kit: Color, shorts: Color) -> bool:
 			else:
 				mi.set_meta(mk, mat)
 			var nm = String(base_mat.resource_name).to_lower()
-			var is_shirt = nm.find("shirt") >= 0 or nm.find("top") >= 0 or nm.find("torso") >= 0 or nm.find("jacket") >= 0 or nm.find("hoodie") >= 0
+			var is_shirt = nm.find("shirt") >= 0 or nm.find("jersey") >= 0 or nm.find("top") >= 0 or nm.find("torso") >= 0 or nm.find("jacket") >= 0 or nm.find("hoodie") >= 0 or nm.find("kit") >= 0 or nm.find("vest") >= 0 or nm.find("singlet") >= 0
 			var is_shorts = nm.find("pant") >= 0 or nm.find("short") >= 0 or nm.find("leg") >= 0 or nm.find("jean") >= 0 or nm.find("trouser") >= 0
-			if not is_shirt and not is_shorts:
+			var is_sock = nm.find("sock") >= 0
+			if not is_shirt and not is_shorts and not is_sock:
 				continue
-			var col = kit if is_shirt else shorts
+			var col = kit if (is_shirt or is_sock) else shorts
 			if is_shirt:
 				shirt_done = true
 			var key = _kit_key(base_mat, col)
@@ -298,6 +300,8 @@ func retint_character(root: Node, kit: Color, shorts: Color) -> bool:
 				if dup == null:
 					continue
 				dup.albedo_color = col
+				if dup.albedo_texture != null:
+					dup.albedo_texture = null
 				_kit_cache[key] = dup
 			mi.set_surface_override_material(i, _kit_cache[key])
 	return shirt_done
@@ -314,21 +318,7 @@ func spawn_character(char_idx: int, kit: Color, shorts: Color, height_scale: flo
 	inst.scale = Vector3(height_scale, height_scale, height_scale)
 	var anim = find_anim_player(inst)
 	var skel = find_skeleton(inst)
-	var shirt_done = retint_character(inst, kit, shorts)
-	var bib = null
-	if not shirt_done:
-		var bib_mi = MeshInstance3D.new()
-		var cap = CapsuleMesh.new()
-		cap.radius = 0.22
-		cap.height = 0.58
-		cap.radial_segments = 14
-		cap.rings = 4
-		bib_mi.mesh = cap
-		bib_mi.material_override = color_mat(kit, 0.85)
-		bib_mi.position = Vector3(0.0, 1.20, 0.0)
-		bib_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		root.add_child(bib_mi)
-		bib = bib_mi
+	retint_character(inst, kit, shorts)
 	if anim != null:
 		anim.playback_default_blend_time = 0.12
 		for a in anim.get_animation_list():
@@ -338,44 +328,10 @@ func spawn_character(char_idx: int, kit: Color, shorts: Color, height_scale: flo
 				if an != null:
 					an.loop_mode = Animation.LOOP_LINEAR
 		anim.stop()
-	return {"root": root, "anim": anim, "skel": skel, "fallback": false, "limbs": {}, "bib": bib}
+	return {"root": root, "anim": anim, "skel": skel, "fallback": false, "limbs": {}, "bib": null}
 
 func spawn_fan(char_idx: int):
-	var scn = char_scene(char_idx)
-	if scn == null:
-		return null
-	var inst = scn.instantiate() as Node3D
-	if inst == null:
-		return null
-	inst.scale = Vector3(0.86, 0.86, 0.86)
-	var meshes: Array = []
-	collect_meshes(inst, meshes)
-	for m in meshes:
-		if m is MeshInstance3D:
-			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var anim = find_anim_player(inst)
-	if anim != null:
-		for a in anim.get_animation_list():
-			var nm = String(a).to_lower()
-			if nm.find("dance") >= 0 or nm.find("idle") >= 0 or nm.find("victory") >= 0:
-				var an = anim.get_animation(a)
-				if an != null:
-					an.loop_mode = Animation.LOOP_LINEAR
-		var pick = ""
-		for a in anim.get_animation_list():
-			if String(a).to_lower().find("dance") >= 0:
-				pick = String(a)
-				break
-		if pick == "":
-			for a in anim.get_animation_list():
-				if String(a).to_lower().find("idle") >= 0:
-					pick = String(a)
-					break
-		if pick != "":
-			anim.play(pick)
-			anim.seek(randf() * 1.5, true)
-		anim.speed_scale = 0.75 + randf() * 0.2
-	return inst
+	return null
 
 func _fallback_character(kit: Color, shorts: Color) -> Dictionary:
 	var root = Node3D.new()
@@ -398,14 +354,6 @@ func _fallback_character(kit: Color, shorts: Color) -> Dictionary:
 	head.material_override = color_mat(skin, 0.8)
 	head.position = Vector3(0, 1.60, 0)
 	root.add_child(head)
-	var hair = MeshInstance3D.new()
-	var hrm = SphereMesh.new()
-	hrm.radius = 0.128
-	hrm.height = 0.15
-	hair.mesh = hrm
-	hair.material_override = color_mat(Color(0.08, 0.06, 0.05), 0.9)
-	hair.position = Vector3(0, 1.665, -0.01)
-	root.add_child(hair)
 	var sh = MeshInstance3D.new()
 	var shm = BoxMesh.new()
 	shm.size = Vector3(0.36, 0.22, 0.24)

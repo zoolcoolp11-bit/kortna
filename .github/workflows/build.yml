@@ -93,6 +93,43 @@ jobs:
           fetch_model palm.glb "https://mint.gg/free-3d-models/download/palm-tree.glb"
           ls -la assets/models || true
 
+      - name: Fetch realistic footballer model (vinish.dev, CC BY 4.0)
+        continue-on-error: true
+        run: |
+          mkdir -p assets/models
+          for url in "https://vinish-models.pages.dev/athletes/footballer.glb" "https://models.vinish.dev/athletes/footballer.glb"; do
+            rm -f /tmp/footballer.glb
+            if command -v curl >/dev/null 2>&1; then
+              curl -fsSL --connect-timeout 20 --max-time 120 -A "Mozilla/5.0" -o /tmp/footballer.glb "$url" || true
+            elif command -v wget >/dev/null 2>&1; then
+              timeout 90 wget -q -T 40 --tries=1 --user-agent="Mozilla/5.0" -O /tmp/footballer.glb "$url" || true
+            fi
+            if [ -s /tmp/footballer.glb ] && [ "$(head -c 4 /tmp/footballer.glb 2>/dev/null)" = "glTF" ]; then
+              cp /tmp/footballer.glb assets/models/footballer.glb
+              echo "real footballer model ok: $url ($(stat -c%s assets/models/footballer.glb) bytes)"
+              break
+            fi
+          done
+          if [ -f assets/models/footballer.glb ]; then
+            python3 - <<'PYLOG'
+import json, struct
+data=open('assets/models/footballer.glb','rb').read()
+ln=struct.unpack('<I', data[12:16])[0]
+j=json.loads(data[20:20+ln])
+print('GLB nodes:', [n.get('name') for n in j.get('nodes',[])][:50])
+print('GLB materials:', [m.get('name') for m in j.get('materials',[])])
+print('GLB meshes:', [(m.get('name'), len(m.get('primitives',[]))) for m in j.get('meshes',[])])
+print('GLB animations:', [a.get('name') for a in j.get('animations',[])])
+for a in j.get('animations',[]):
+    print(' anim', a.get('name'), 'channels', len(a.get('channels',[])))
+for m in j.get('meshes',[]):
+    for p in m.get('primitives',[]):
+        print(' prim mat', p.get('material'), 'attrs', list(p.get('attributes',{}).keys()))
+PYLOG
+          else
+            echo "real footballer model skipped"
+          fi
+
       - name: Fetch CC0 textures (ambientCG)
         continue-on-error: true
         run: |
@@ -310,7 +347,7 @@ jobs:
         with:
           tag_name: latest
           name: كورتنا (Kortna) - latest APK
-          body: Automatic build of the latest APK (debug, arm64) — 11v11 night-stadium football with team & formation selection (clubs and national teams), close chase camera, referee and CC0 Quaternius characters.
+          body: Automatic build of the latest APK (debug, arm64) — 11v11 night-stadium football with team & formation selection (clubs and national teams), realistic rigged footballers, broadcast camera and referee.
           files: |
             build/android/kortna-debug.apk
             ci_logs/autotest.log
