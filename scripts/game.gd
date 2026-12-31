@@ -70,22 +70,22 @@ func _ready() -> void:
 	add_child(stadium)
 	stadium.build(self)
 	for sp in stadium.flood_lights:
-		sp.light_energy = 5.0
+		sp.light_energy = 5.5
 	if stadium.moon != null:
-		stadium.moon.light_energy = 0.42
+		stadium.moon.light_energy = 0.45
 	for c in stadium.get_children():
 		if c is WorldEnvironment:
 			var we = c as WorldEnvironment
 			if we.environment != null:
-				we.environment.ambient_light_energy = 0.42
-				we.environment.tonemap_exposure = 0.95
+				we.environment.ambient_light_energy = 0.52
+				we.environment.tonemap_exposure = 1.0
 	camera = Camera3D.new()
-	camera.fov = 58.0
+	camera.fov = 50.0
 	camera.near = 0.1
 	camera.far = 320.0
 	add_child(camera)
-	camera.position = Vector3(22, 10, 12)
-	camera.look_at(Vector3(0, 2.0, 0), Vector3.UP)
+	camera.position = Vector3(24, 16, 24)
+	camera.look_at(Vector3(0, 3.0, 0), Vector3.UP)
 	camera.current = true
 	arena = load("res://scripts/match.gd").new()
 	add_child(arena)
@@ -235,7 +235,7 @@ func _build_menu() -> void:
 	margin.add_child(hb)
 	menu_panel = PanelContainer.new()
 	menu_panel.add_theme_stylebox_override("panel", _panel_style())
-	menu_panel.custom_minimum_size = Vector2(540, 0)
+	menu_panel.custom_minimum_size = Vector2(520, 0)
 	menu_panel.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	hb.add_child(menu_panel)
 	var spacer = Control.new()
@@ -244,39 +244,39 @@ func _build_menu() -> void:
 	var vb = VBoxContainer.new()
 	vb.add_theme_constant_override("separation", 8)
 	menu_panel.add_child(vb)
-	title_label = _label("كورتنا", 80, Color(1.0, 0.86, 0.45))
+	title_label = _label("كورتنا", 76, Color(1.0, 0.86, 0.45))
 	title_label.add_theme_constant_override("outline_size", 10)
 	vb.add_child(title_label)
-	vb.add_child(_label("ملعب الحلة — كرة قدم ١١ ضد ١١", 22, Color(0.95, 0.92, 0.84)))
-	vb.add_child(_label("ليل تحت الكشافات • دقيقتين • من يفرض قدمه؟", 15, Color(0.72, 0.82, 0.95)))
+	vb.add_child(_label("ملعب الحلة — كرة قدم ١١ ضد ١١", 21, Color(0.95, 0.92, 0.84)))
+	vb.add_child(_label("ليل تحت الكشافات • بث تلفزيوني • دقيقتين", 14, Color(0.72, 0.82, 0.95)))
 	var gap = Control.new()
 	gap.custom_minimum_size = Vector2(0, 4)
 	vb.add_child(gap)
 	var b_start = Button.new()
 	b_start.text = "ابدأ المباراة"
-	_style_button(b_start, 28, true)
-	b_start.custom_minimum_size = Vector2(400, 54)
+	_style_button(b_start, 27, true)
+	b_start.custom_minimum_size = Vector2(400, 50)
 	b_start.pressed.connect(_on_start_pressed)
 	vb.add_child(b_start)
 	var b_team = Button.new()
 	b_team.text = "الفريق والخطة"
-	_style_button(b_team, 21, false)
-	b_team.custom_minimum_size = Vector2(400, 52)
+	_style_button(b_team, 20, false)
+	b_team.custom_minimum_size = Vector2(400, 48)
 	b_team.pressed.connect(_show_teams)
 	vb.add_child(b_team)
 	var b_set = Button.new()
 	b_set.text = "الإعدادات"
-	_style_button(b_set, 21, false)
-	b_set.custom_minimum_size = Vector2(400, 52)
+	_style_button(b_set, 20, false)
+	b_set.custom_minimum_size = Vector2(400, 48)
 	b_set.pressed.connect(_show_settings)
 	vb.add_child(b_set)
 	var b_about = Button.new()
 	b_about.text = "حول اللعبة"
-	_style_button(b_about, 21, false)
-	b_about.custom_minimum_size = Vector2(400, 52)
+	_style_button(b_about, 20, false)
+	b_about.custom_minimum_size = Vector2(400, 48)
 	b_about.pressed.connect(_show_about)
 	vb.add_child(b_about)
-	vb.add_child(_label("نسخة 1.1 — من صنع Pally لأبوبكر", 13, Color(0.65, 0.7, 0.78)))
+	vb.add_child(_label("نسخة 1.2 — من صنع Pally لأبوبكر", 12, Color(0.65, 0.7, 0.78)))
 	settings_root = _build_settings_panel()
 	menu_layer.add_child(settings_root)
 	about_root = _build_about_panel()
@@ -531,14 +531,14 @@ func _build_about_panel() -> Control:
 	vb.add_child(_label("حول اللعبة", 40, Color(1.0, 0.86, 0.45)))
 	var txt = "كورتنا — كرة قدم ١١ ضد ١١ في ملعب ليلي.\n\n"
 	txt += "اختر فريقك والخصم (أندية ومنتخبات) والخطة: 4-3-3 أو 4-4-2 أو 3-5-2.\n"
-	txt += "حكم يرافق اللعب + صافرة + جمهور مدرجات.\n\n"
-	txt += "الشخصيات: حزمة Ultimate Animated Character Pack من Quaternius (CC0).\n"
+	txt += "لاعبون واقعيون مربوطون: «Footballer» من vinish.dev (https://vinish.dev/free-3d-models/athletes) — CC BY 4.0، مع إعادة تلوين الأطقم.\n"
+	txt += "حكم يرافق اللعب + صافرة + جمهور مدرجات ممتلئة.\n\n"
 	txt += "التكسترات: ambientCG (CC0).\n"
 	txt += "أصوات: OpenGameArt CC0 و Wikimedia Commons، والباقي مولّد بالكود.\n"
 	txt += "الخط: Noto Kufi Arabic (OFL) / Droid Kufi (Apache 2.0).\n\n"
 	txt += "تحكم: عصا يسار للحركة، «شوت» (اضغط مطولاً لقوة أكبر)، «باصي»، «طويلة»، «رقعة».\n"
 	txt += "كيبورد: WASD + مسافة شوت + E باصي + Q طويلة + Shift رقعة."
-	var body = _label(txt, 18, Color(0.9, 0.88, 0.8), HORIZONTAL_ALIGNMENT_RIGHT)
+	var body = _label(txt, 17, Color(0.9, 0.88, 0.8), HORIZONTAL_ALIGNMENT_RIGHT)
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.custom_minimum_size = Vector2(640, 0)
 	vb.add_child(body)
@@ -703,9 +703,9 @@ func _start_match() -> void:
 	_shoot_time = 0.0
 	if crowd_player != null:
 		crowd_player.volume_db = -12.0
-	camera.fov = 62.0
-	camera.global_position = Vector3(22, 12, 12)
-	camera.look_at(Vector3(0, 2.0, 0), Vector3.UP)
+	camera.fov = 44.0
+	camera.global_position = Vector3(20, 16, 25)
+	camera.look_at(Vector3(0, 1.0, 0), Vector3.UP)
 
 func _restart_match() -> void:
 	overlay_root.visible = false
@@ -811,18 +811,16 @@ func _collect_input(delta: float) -> void:
 			arena.human_shoot(1.2)
 
 func _update_intro_camera() -> void:
-	var k = clampf(state_t / 2.2, 0.0, 1.0)
+	var k = clampf(state_t / 2.0, 0.0, 1.0)
 	var e = k * k * (3.0 - 2.0 * k)
-	var focus = Vector3.ZERO
-	if arena.controlled != null:
-		focus = arena.controlled.position
-	var p0 = Vector3(22, 12, 12)
-	var p1 = Vector3(focus.x - 6.4, 3.2, focus.z * 0.6)
+	var p0 = Vector3(20, 16, 25)
+	var p1 = Vector3(0.0, 14.5, 23.5)
 	camera.global_position = p0.lerp(p1, e)
-	var l0 = Vector3(0, 2.0, 0)
-	var l1 = Vector3(focus.x + 5.0, 1.32, focus.z * 0.86)
+	var l0 = Vector3(0, 1.0, 0)
+	var l1 = Vector3(0, 0.2, 0)
 	camera.look_at(l0.lerp(l1, e), Vector3.UP)
-	if state_t > 2.2:
+	camera.fov = lerpf(50.0, 42.0, e)
+	if state_t > 2.0:
 		state = "play"
 		state_t = 0.0
 		arena.start_play()
@@ -834,43 +832,43 @@ func _update_intro_camera() -> void:
 		play_sfx("click", -14.0, 0.8)
 
 func _update_play_camera(delta: float) -> void:
-	var focus = Vector3.ZERO
-	if arena.controlled != null:
-		focus = arena.controlled.position
-	var bd = Vector2(arena.ball_pos.x - focus.x, arena.ball_pos.z - focus.z).length()
-	focus = focus.lerp(arena.ball_pos, 0.24)
-	var back = 6.3 + clampf(bd * 0.12, 0.0, 1.2)
-	var side = clampf(focus.z * 0.62, -4.8, 4.8)
-	var cam_target = Vector3(clampf(focus.x - back, -17.5, 9.5), 2.85, side)
+	var bx = arena.ball_pos.x
+	var cam_x = clampf(bx * 0.18, -5.5, 5.5)
+	var cam_target = Vector3(cam_x, 14.5, 23.5)
 	var cp = camera.global_position
-	var np = cp.lerp(cam_target, clampf(delta * 5.5, 0.0, 1.0))
+	var np = cp.lerp(cam_target, clampf(delta * 2.8, 0.0, 1.0))
 	if cam_shake_amt > 0.0:
 		np += Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), 0.0) * cam_shake_amt
 	camera.global_position = np
-	camera.look_at(Vector3(focus.x + 5.2, 1.32, focus.z * 0.86), Vector3.UP)
-	camera.fov = 58.0
+	var look_x = clampf(bx * 0.25, -4.0, 4.0)
+	camera.look_at(Vector3(look_x, 0.2, 0.0), Vector3.UP)
+	camera.fov = 42.0
 
 func _update_goal_camera(delta: float) -> void:
 	var center = arena.ball_pos
 	if arena.scorer != null:
 		center = arena.scorer.position
-	orbit_angle += delta * 1.3
-	var r = 6.0
-	camera.global_position = Vector3(center.x + cos(orbit_angle) * r, 2.9, center.z + sin(orbit_angle) * r)
-	camera.look_at(center + Vector3(0, 1.05, 0), Vector3.UP)
-	camera.fov = 52.0
+	var cx = clampf(center.x - 2.0, -4.0, 10.0)
+	camera.global_position = camera.global_position.lerp(Vector3(cx, 7.5, 17.5), clampf(delta * 2.2, 0.0, 1.0))
+	camera.look_at(Vector3(clampf(center.x, -10.0, 12.0), 1.0, center.z), Vector3.UP)
+	camera.fov = 42.0
 
 func _update_hud() -> void:
 	if controls == null:
 		return
 	controls.score_a = arena.score[0]
 	controls.score_b = arena.score[1]
-	var mins = int(arena.time_left) / 60
-	var secs = int(arena.time_left) % 60
-	var sec_str = _ar(secs)
-	if secs < 10:
-		sec_str = "٠" + sec_str
-	controls.time_text = "%s:%s" % [_ar(mins), sec_str]
+	var ut = teams.team_by_id(user_team_id)
+	var ot = teams.team_by_id(opp_team_id)
+	controls.team_a_code = String(ut.get("code", "SUD"))
+	controls.team_b_code = String(ot.get("code", "BRA"))
+	controls.team_a_color = ut["shirt"]
+	controls.team_b_color = ot["shirt"]
+	var frac = clampf(1.0 - arena.time_left / 120.0, 0.0, 1.0)
+	var total_sec = int(frac * 90.0 * 60.0)
+	var mins = int(total_sec / 60)
+	var secs = total_sec % 60
+	controls.time_text = "%d:%02d" % [mins, secs]
 	var st = 1.0
 	if arena.controlled != null:
 		st = arena.controlled.stamina / 100.0
@@ -882,12 +880,12 @@ func _physics_process(delta: float) -> void:
 	cam_shake_amt = maxf(cam_shake_amt - delta * 1.6, 0.0)
 	if state == "menu":
 		menu_t += delta
-		orbit_angle += delta * 0.085
-		var r = 12.5
-		var cy = 7.4 + sin(menu_t * 0.25) * 0.5
-		camera.global_position = Vector3(cos(orbit_angle) * r - 1.0, cy, sin(orbit_angle) * r * 0.72)
-		camera.look_at(Vector3(0, 1.8, 0), Vector3.UP)
-		camera.fov = 58.0
+		orbit_angle += delta * 0.07
+		var r = 28.0
+		var cy = 16.0 + sin(menu_t * 0.25) * 0.6
+		camera.global_position = Vector3(cos(orbit_angle) * r, cy, sin(orbit_angle) * r * 0.78)
+		camera.look_at(Vector3(0, 3.0, 0), Vector3.UP)
+		camera.fov = 52.0
 	elif state == "intro":
 		_update_intro_camera()
 	elif state == "play":
@@ -899,10 +897,11 @@ func _physics_process(delta: float) -> void:
 			_update_play_camera(delta)
 		_update_hud()
 	elif state == "ended":
-		orbit_angle += delta * 0.12
-		var r2 = 13.0
-		camera.global_position = Vector3(cos(orbit_angle) * r2, 5.8, sin(orbit_angle) * r2 * 0.8)
-		camera.look_at(Vector3(0, 1.4, 0), Vector3.UP)
+		orbit_angle += delta * 0.10
+		var r2 = 25.0
+		camera.global_position = Vector3(cos(orbit_angle) * r2, 14.0, sin(orbit_angle) * r2 * 0.8)
+		camera.look_at(Vector3(0, 2.0, 0), Vector3.UP)
+		camera.fov = 48.0
 
 func _on_goal_scored(team: int) -> void:
 	if controls != null:
