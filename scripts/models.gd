@@ -105,7 +105,6 @@ func pbr(tex_name: String, fallback: Color, rough = 0.9, triplanar = true, uv_sc
 	var t = texture(tex_name + "_color")
 	if t != null:
 		m.albedo_texture = t
-		m.albedo_color = Color(1, 1, 1)
 		if triplanar:
 			m.uv1_triplanar = true
 			m.uv1_world_triplanar = true
@@ -192,10 +191,7 @@ func has_char(idx: int) -> bool:
 	return ResourceLoader.exists("res://assets/models/char_%d.glb" % (idx + 1))
 
 func char_scene(idx: int):
-	var fb = football_scene()
-	if fb != null:
-		return fb
-	return null
+	return football_scene()
 
 func find_anim_player(n: Node) -> AnimationPlayer:
 	if n is AnimationPlayer:

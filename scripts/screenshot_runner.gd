@@ -88,9 +88,9 @@ func _run() -> void:
 	await _wait(1.4)
 	await _wait_frames(4)
 	game.state = "frozen"
-	game.camera.global_position = Vector3(25.0, 15.0, 26.0)
-	game.camera.look_at(Vector3(0.0, 2.5, 0.0), Vector3.UP)
-	game.camera.fov = 52.0
+	game.camera.global_position = Vector3(24.0, 22.0, 26.0)
+	game.camera.look_at(Vector3(0.0, 3.0, 0.0), Vector3.UP)
+	game.camera.fov = 50.0
 	await _wait_frames(3)
 	await _capture("01-main-menu.png")
 
@@ -201,9 +201,9 @@ func _run() -> void:
 	game.arena._on_goal(0)
 	await _wait(0.35)
 	game.state = "frozen"
-	game.camera.global_position = Vector3(5.5, 7.5, 17.5)
-	game.camera.look_at(Vector3(11.4, 1.0, 0.5), Vector3.UP)
-	game.camera.fov = 40.0
+	game.camera.global_position = Vector3(4.5, 12.0, 12.5)
+	game.camera.look_at(Vector3(11.3, 0.8, 0.5), Vector3.UP)
+	game.camera.fov = 42.0
 	await _wait_frames(2)
 	await _capture("04-goal-celebration.png")
 
