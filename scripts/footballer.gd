@@ -5,6 +5,9 @@ extends Node3D
 var game = null
 var team = 0
 var idx = 0
+var role = ""
+var slot_x = 0.0
+var slot_z = 0.0
 var is_keeper = false
 var is_human = false
 var team_color = Color(1, 0.2, 0.2)
@@ -12,8 +15,8 @@ var marker_color = Color(1.0, 0.85, 0.25)
 
 var move_dir = Vector3.ZERO
 var sprinting = false
-var base_speed = 4.2
-var sprint_speed = 6.3
+var base_speed = 4.7
+var sprint_speed = 7.0
 var stamina = 100.0
 var velocity = Vector3.ZERO
 var facing = 0.0
@@ -22,6 +25,7 @@ var model_scale = 0.92
 var anim: AnimationPlayer = null
 var skeleton: Skeleton3D = null
 var rig: Node3D = null
+var bib = null
 var fallback = false
 var limbs = {}
 var anim_map = {}
@@ -43,13 +47,14 @@ func setup(game_ref, char_idx: int, kit: Color, shorts: Color, keeper_flag: bool
 	is_keeper = keeper_flag
 	team_color = kit
 	if is_keeper:
-		base_speed = 3.6
-		sprint_speed = 4.6
+		base_speed = 3.8
+		sprint_speed = 4.9
 	var info = game.models.spawn_character(char_idx, kit, shorts, model_scale)
 	rig = info["root"]
 	add_child(rig)
 	anim = info.get("anim", null)
 	skeleton = info.get("skel", null)
+	bib = info.get("bib", null)
 	fallback = bool(info.get("fallback", false))
 	limbs = info.get("limbs", {})
 	if anim != null:
@@ -57,6 +62,31 @@ func setup(game_ref, char_idx: int, kit: Color, shorts: Color, keeper_flag: bool
 		_play("idle")
 	_add_ring()
 	_add_marker()
+	_add_blob_shadow()
+
+func _add_blob_shadow() -> void:
+	var sh = MeshInstance3D.new()
+	var sq = QuadMesh.new()
+	sq.size = Vector2(0.95, 0.95)
+	sh.mesh = sq
+	var sm = StandardMaterial3D.new()
+	sm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sm.albedo_texture = game.models.gen_texture("glow")
+	sm.albedo_color = Color(0.0, 0.0, 0.0, 0.40)
+	sh.material_override = sm
+	sh.rotation.x = -PI * 0.5
+	sh.position.y = 0.02
+	sh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(sh)
+
+func set_kit(kit: Color, shorts: Color) -> void:
+	team_color = kit
+	if rig != null and game != null and game.models != null:
+		var applied = game.models.retint_character(rig, kit, shorts)
+		if bib != null:
+			bib.material_override = game.models.color_mat(kit, 0.85)
+			bib.visible = not applied
 
 func _add_ring() -> void:
 	ring = MeshInstance3D.new()
@@ -73,6 +103,7 @@ func _add_ring() -> void:
 	ring.rotation.x = -PI * 0.5
 	ring.position.y = 0.03
 	ring.visible = false
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(ring)
 
 func _add_marker() -> void:
@@ -92,6 +123,7 @@ func _add_marker() -> void:
 	marker.material_override = mm
 	marker.position.y = 2.25
 	marker.visible = false
+	marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(marker)
 
 func _pick_anim(cands: Array) -> String:
@@ -106,7 +138,7 @@ func _pick_anim(cands: Array) -> String:
 
 func _build_anim_map() -> void:
 	anim_map["idle"] = _pick_anim(["idle_loop", "idle"])
-	anim_map["run"] = _pick_anim(["jog_fwd", "run", "walk"])
+	anim_map["run"] = _pick_anim(["jog_fwd", "walk", "run"])
 	anim_map["sprint"] = _pick_anim(["sprint", "jog_fwd", "run", "walk"])
 	anim_map["kick"] = _pick_anim(["punch", "swordslash", "shoot_onehanded", "kick", "slide", "melee_hook", "overhandthrow"])
 	anim_map["celebrate"] = _pick_anim(["victory", "dance", "yes"])
@@ -206,7 +238,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		stamina = minf(stamina + 10.0 * delta, 100.0)
 	var desired = dir * spd_target
-	velocity = velocity.move_toward(desired, 30.0 * delta)
+	velocity = velocity.move_toward(desired, 34.0 * delta)
 	position += velocity * delta
 	position.x = clampf(position.x, -15.1, 15.1)
 	position.z = clampf(position.z, -9.6, 9.6)
@@ -214,11 +246,11 @@ func _physics_process(delta: float) -> void:
 	var spd = velocity.length()
 	if moving:
 		var target_yaw = atan2(dir.x, dir.z)
-		facing = lerp_angle(facing, target_yaw, clampf(delta * 11.0, 0.0, 1.0))
+		facing = lerp_angle(facing, target_yaw, clampf(delta * 12.0, 0.0, 1.0))
 	rotation.y = facing
 
 	if anim != null:
-		anim.speed_scale = clampf(spd / 4.2, 0.7, 1.8)
+		anim.speed_scale = clampf(spd / 4.4, 0.75, 1.95)
 		if celebrate_t > 0.0:
 			_play("celebrate")
 		elif kick_t > 0.0:

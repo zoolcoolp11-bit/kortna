@@ -1,5 +1,5 @@
 extends Node3D
-# 4v4 match simulation on the stadium pitch.
+# 11v11 match simulation on the stadium pitch with formations, roles and a referee.
 
 signal goal_scored(team)
 signal match_ended()
@@ -12,10 +12,12 @@ const WALL_Z = 10.1
 const WALL_X = 16.0
 const BALL_R = 0.11
 const MATCH_LEN = 120.0
+const TEAM_SIZE = 11
 
 var game = null
 var models = null
 var players: Array = []
+var referee = null
 var ball_node: Node3D = null
 var ball_mesh: MeshInstance3D = null
 var ball_shadow: MeshInstance3D = null
@@ -34,6 +36,8 @@ var goal_t = 0.0
 var scorer = null
 var kickoff_side = 0
 var keeper_hold = 0.0
+var team_teams = []
+var team_formations = ["4-3-3", "4-4-2"]
 
 var human_dir = Vector3.ZERO
 var human_sprint = false
@@ -66,41 +70,93 @@ func setup(g) -> void:
 	shm.albedo_color = Color(0.0, 0.0, 0.0, 0.6)
 	ball_shadow.material_override = shm
 	ball_shadow.rotation.x = -PI * 0.5
+	ball_shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(ball_shadow)
-	var kit0 = Color(0.82, 0.09, 0.10)
-	var kit1 = Color(0.06, 0.22, 0.64)
-	var gk0 = Color(0.95, 0.72, 0.10)
-	var gk1 = Color(0.08, 0.55, 0.30)
+	team_teams = [game.teams.team_by_id(game.user_team_id), game.teams.team_by_id(game.opp_team_id)]
+	team_formations = [game.formation_choice, "4-4-2"]
 	for team in range(2):
-		for i in range(4):
+		var tdata = team_teams[team]
+		for i in range(TEAM_SIZE):
 			var f = load("res://scripts/footballer.gd").new()
 			add_child(f)
-			var char_idx = team * 4 + i
-			var kit = kit0 if team == 0 else kit1
+			var char_idx = (team * TEAM_SIZE + i) % models.CHAR_COUNT
+			var shirt = tdata["shirt"]
+			var shorts = tdata["shorts"]
 			if i == 0:
-				kit = gk0 if team == 0 else gk1
-			f.setup(game, char_idx, kit, Color(0.94, 0.94, 0.94), i == 0, team, i)
+				shirt = tdata["gk"]
+				shorts = Color(0.08, 0.09, 0.10)
+			f.setup(game, char_idx, shirt, shorts, i == 0, team, i)
 			players.append(f)
+	referee = load("res://scripts/footballer.gd").new()
+	add_child(referee)
+	referee.setup(game, 5, Color(0.07, 0.07, 0.08), Color(0.07, 0.07, 0.08), false, 2, 0)
+	apply_selection()
+
+func apply_selection() -> void:
+	team_teams = [game.teams.team_by_id(game.user_team_id), game.teams.team_by_id(game.opp_team_id)]
+	var opp_form = "4-4-2"
+	if String(game.formation_choice) == "4-4-2":
+		opp_form = "4-3-3"
+	team_formations = [game.formation_choice, opp_form]
+	for p in players:
+		var t = team_teams[p.team]
+		var slots = game.teams.slots_for(team_formations[p.team])
+		var sl = slots[p.idx % slots.size()]
+		p.role = String(sl[0])
+		p.slot_x = float(sl[1])
+		p.slot_z = float(sl[2])
+		p.is_keeper = (p.role == "GK")
+		var shirt = t["shirt"]
+		var shorts = t["shorts"]
+		if p.is_keeper:
+			shirt = t["gk"]
+			shorts = Color(0.08, 0.09, 0.10)
+		p.team_color = shirt
+		p.set_kit(shirt, shorts)
+	if referee != null:
+		referee.set_kit(Color(0.07, 0.07, 0.08), Color(0.07, 0.07, 0.08))
 	reset_match()
 
 func team_sign(t: int) -> float:
 	return 1.0 if t == 0 else -1.0
 
-func _form_pos(team: int, idx: int) -> Vector3:
-	var s = team_sign(team)
-	if idx == 0:
-		return Vector3(-13.3 * s, 0, 0)
-	if idx == 1:
-		return Vector3(-4.8 * s, 0, -4.6)
-	if idx == 2:
-		return Vector3(-4.8 * s, 0, 4.6)
-	return Vector3(-1.0 * s, 0, 0)
+func slots_of(team: int) -> Array:
+	var fname = "4-4-2"
+	if team < team_formations.size():
+		fname = team_formations[team]
+	return game.teams.slots_for(fname)
+
+func _form_pos(team: int, idx: int, kickoff: bool) -> Vector3:
+	var slots = slots_of(team)
+	var sl = slots[idx % slots.size()]
+	var sx = float(sl[1])
+	var sz = float(sl[2])
+	if kickoff:
+		sx = minf(sx, -0.07)
+		sz = clampf(sz, -0.85, 0.85)
+	return Vector3(sx * FX * team_sign(team), 0.0, sz * FZ)
 
 func _player_of(team: int, idx: int):
 	for p in players:
 		if p.team == team and p.idx == idx:
 			return p
 	return null
+
+func center_forward(team: int):
+	var best = null
+	var bz = 99.0
+	for p in players:
+		if p.team == team and p.role == "FWD":
+			var az = absf(p.slot_z)
+			if az < bz or best == null:
+				bz = az
+				best = p
+	if best == null:
+		for p in players:
+			if p.team == team and not p.is_keeper:
+				best = p
+				break
+	return best
 
 func reset_match() -> void:
 	score[0] = 0
@@ -114,12 +170,16 @@ func reset_match() -> void:
 	ball_pos = Vector3(0, BALL_R, 0)
 	ball_lock = 0.4
 	keeper_hold = 0.0
+	ai_tick = 0.0
+	switch_t = 0.0
 	for p in players:
-		var pos = _form_pos(p.team, p.idx)
-		var yaw = 0.0 if p.team == 0 else PI
+		var pos = _form_pos(p.team, p.idx, true)
+		var yaw = PI * 0.5 if p.team == 0 else -PI * 0.5
 		p.set_pose(pos, yaw)
 		p.stamina = 100.0
-	controlled = _player_of(0, 3)
+	controlled = center_forward(0)
+	if referee != null:
+		referee.set_pose(Vector3(-2.0, 0.0, 5.5), 0.0)
 	_update_rings()
 	_update_ball_visuals(0.0)
 
@@ -132,13 +192,16 @@ func reset_kickoff(team_with_ball: int) -> void:
 	kickoff_side = team_with_ball
 	goal_t = 0.0
 	for p in players:
-		var pos = _form_pos(p.team, p.idx)
-		if p.team == team_with_ball and p.idx == 3:
-			pos = Vector3(-1.0 * team_sign(p.team), 0, 0)
-		var yaw = 0.0 if p.team == 0 else PI
+		var pos = _form_pos(p.team, p.idx, true)
+		var yaw = PI * 0.5 if p.team == 0 else -PI * 0.5
 		p.set_pose(pos, yaw)
-	controlled = _player_of(0, 3)
+	var taker = center_forward(team_with_ball)
+	if taker != null:
+		var tyaw = PI * 0.5 if taker.team == 0 else -PI * 0.5
+		taker.set_pose(Vector3(-0.7 * team_sign(taker.team), 0.0, 0.0), tyaw)
+	controlled = center_forward(0)
 	_update_rings()
+	_update_ball_visuals(0.0)
 
 func start_play() -> void:
 	phase = "playing"
@@ -179,6 +242,8 @@ func update(delta: float) -> void:
 		for p in players:
 			p.move_dir = Vector3.ZERO
 			p.sprinting = false
+		if referee != null:
+			referee.move_dir = Vector3.ZERO
 		_update_ball_physics(delta)
 		_update_ball_visuals(delta)
 		if goal_t > 2.9:
@@ -206,28 +271,55 @@ func update(delta: float) -> void:
 	if ai_tick <= 0.0:
 		ai_tick = 0.12
 		_run_ai()
+	_update_referee()
 	_update_ball(delta)
+
+func _update_referee() -> void:
+	if referee == null:
+		return
+	var target = Vector3(clampf(ball_pos.x - 3.5, -12.5, 12.5), 0.0, clampf(ball_pos.z + 5.0, -8.0, 8.0))
+	var dir = target - referee.position
+	dir.y = 0.0
+	var d = dir.length()
+	if d > 0.7:
+		referee.move_dir = dir.normalized()
+		referee.sprinting = d > 4.0 and referee.stamina > 10.0
+	else:
+		referee.move_dir = Vector3.ZERO
+		referee.sprinting = false
 
 func _run_ai() -> void:
 	var team_has = -1
 	if ball_owner != null:
 		team_has = ball_owner.team
+	var chasers = [null, null]
+	for team in [0, 1]:
+		var best = null
+		var bd = 999.0
+		for p in players:
+			if p.team != team or p.is_keeper:
+				continue
+			if p == controlled and team == 0:
+				continue
+			var d = Vector2(p.position.x - ball_pos.x, p.position.z - ball_pos.z).length()
+			if d < bd:
+				bd = d
+				best = p
+		chasers[team] = best
 	for p in players:
 		if p == controlled:
 			continue
-		_ai_think(p, team_has)
+		_ai_think(p, team_has, chasers)
 
-func _ai_think(p, team_has: int) -> void:
+func _ai_think(p, team_has: int, chasers) -> void:
 	if p.celebrate_t > 0.0 or p.stun_t > 0.2 or p.kick_t > 0.15:
 		return
 	var s = team_sign(p.team)
 	if p.is_keeper:
 		var kx = -FX * s + s * 0.85
-		var kz = clampf(ball_pos.z * 0.55, -1.9, 1.9)
+		var kz = clampf(ball_pos.z * 0.3, -1.2, 1.2)
 		if p.team != team_has:
 			kz = clampf(ball_pos.z * 0.7, -2.0, 2.0)
-		else:
-			kz = clampf(ball_pos.z * 0.3, -1.2, 1.2)
 		var tgt = Vector3(kx, 0, kz)
 		var dd = tgt - p.position
 		dd.y = 0.0
@@ -238,96 +330,73 @@ func _ai_think(p, team_has: int) -> void:
 		p.sprinting = false
 		return
 	var opp_goal_x = FX * s
-	if team_has == p.team:
-		if ball_owner == p:
-			var aim = Vector3(opp_goal_x, 0, clampf(p.position.z * 0.5, -1.5, 1.5))
-			var dir = aim - p.position
-			dir.y = 0.0
-			var dist_goal = absf(opp_goal_x - p.position.x)
-			if dir.length() > 0.1:
-				p.move_dir = dir.normalized()
-			p.sprinting = dist_goal > 7.0 and p.stamina > 5.0
-			if p.decide_t <= 0.0:
-				if dist_goal < 8.5 and absf(p.position.z) < 5.0 and randf() < 0.55:
-					var tz = clampf(-p.position.z * 0.25, -1.7, 1.7)
-					shoot_ai(p, Vector3(opp_goal_x, 0.95, tz))
-					p.decide_t = 1.4
+	if ball_owner == p:
+		var aim = Vector3(opp_goal_x, 0, clampf(p.position.z * 0.5, -1.5, 1.5))
+		var dir = aim - p.position
+		dir.y = 0.0
+		var dist_goal = absf(opp_goal_x - p.position.x)
+		if dir.length() > 0.1:
+			p.move_dir = dir.normalized()
+		p.sprinting = dist_goal > 7.0 and p.stamina > 5.0
+		if p.decide_t <= 0.0:
+			if dist_goal < 10.0 and absf(p.position.z) < 5.2 and randf() < 0.32:
+				var tz = clampf(-p.position.z * 0.25, -1.7, 1.7)
+				shoot_ai(p, Vector3(opp_goal_x, 0.95, tz))
+				p.decide_t = 1.3
+				return
+			var pressed = false
+			for o in players:
+				if o.team != p.team and o.position.distance_to(p.position) < 1.7:
+					pressed = true
+					break
+			if pressed and randf() < 0.55:
+				if pass_ai(p):
+					p.decide_t = 0.8
 					return
-				var pressed = false
-				for o in players:
-					if o.team != p.team and o.position.distance_to(p.position) < 1.7:
-						pressed = true
-						break
-				if pressed and randf() < 0.5:
-					if pass_ai(p):
-						p.decide_t = 0.9
-						return
-				p.decide_t = 0.35
-		else:
-			var fx = 4.2 * s
-			var fz = 0.0
-			if p.idx == 1:
-				fz = -4.6
-			elif p.idx == 2:
-				fz = 4.6
-			else:
-				fx = 7.0 * s
-				fz = clampf(ball_pos.z, -3.0, 3.0)
-			var tgt2 = Vector3(fx + ball_pos.x * 0.35, 0, fz)
-			var dir2 = tgt2 - p.position
-			dir2.y = 0.0
-			if dir2.length() > 0.6:
-				p.move_dir = dir2.normalized()
-				p.sprinting = dir2.length() > 5.0 and p.stamina > 10.0
-			else:
-				p.move_dir = Vector3.ZERO
-				p.sprinting = false
+			p.decide_t = 0.3
 		return
-	# defending or loose ball
-	var mates: Array = []
-	for q in players:
-		if q.team == p.team and not q.is_keeper:
-			mates.append(q)
-	mates.sort_custom(func(a, b): return a.position.distance_to(ball_pos) < b.position.distance_to(ball_pos))
-	var rank = mates.find(p)
-	if team_has == -1:
-		if rank == 0:
-			var dir3 = ball_pos - p.position
-			dir3.y = 0.0
-			if dir3.length() > 0.15:
-				p.move_dir = dir3.normalized()
-			p.sprinting = p.stamina > 8.0
-		else:
-			_hold_shape(p, rank)
+	var tx = p.slot_x
+	var tz2 = p.slot_z
+	var ball_xs = clampf(ball_pos.x * s / FX, -1.0, 1.0)
+	var ball_zs = clampf(ball_pos.z / FZ, -1.0, 1.0)
+	var has = (team_has == p.team)
+	if has:
+		tx = tx + 0.24 + ball_xs * 0.16
+		if p.role == "FWD":
+			tx = tx + 0.10
+		tz2 = tz2 + ball_zs * 0.16
+		tx = clampf(tx, -0.82, 0.82)
 	else:
-		if rank == 0:
-			var chase = ball_pos
-			if ball_owner != null:
-				chase = ball_owner.position
-			var dir4 = chase - p.position
-			dir4.y = 0.0
-			if dir4.length() > 0.15:
-				p.move_dir = dir4.normalized()
+		tx = tx - 0.10 + ball_xs * 0.20
+		tz2 = tz2 + ball_zs * 0.24
+		tx = clampf(tx, -0.86, 0.45)
+	tz2 = clampf(tz2, -0.88, 0.88)
+	var target = Vector3(tx * FX * s, 0.0, tz2 * FZ)
+	var chase = false
+	if not has and chasers[p.team] == p:
+		chase = true
+	if team_has == -1 and chasers[p.team] == p:
+		chase = true
+	if chase:
+		target = Vector3(ball_pos.x, 0.0, ball_pos.z)
+		if ball_owner != null:
+			target = Vector3(ball_owner.position.x, 0.0, ball_owner.position.z)
+	var dir2 = target - p.position
+	dir2.y = 0.0
+	var dist = dir2.length()
+	if dist > 0.55:
+		p.move_dir = dir2.normalized()
+		if chase:
 			p.sprinting = p.stamina > 5.0
 		else:
-			_hold_shape(p, rank)
-
-func _hold_shape(p, rank: int) -> void:
-	var s = team_sign(p.team)
-	var own_goal = Vector3(-FX * s, 0, 0)
-	var cover = Vector3(lerpf(ball_pos.x, own_goal.x, 0.35), 0, lerpf(ball_pos.z, 0.0, 0.4))
-	var tgt = cover
-	if rank != 1:
-		var zoff = 2.6 if p.idx == 2 else -2.6
-		tgt = Vector3(ball_pos.x * 0.4 - 4.0 * s, 0, clampf(ball_pos.z * 0.5 + zoff, -6.5, 6.5))
-	var dir = tgt - p.position
-	dir.y = 0.0
-	if dir.length() > 0.5:
-		p.move_dir = dir.normalized()
-		p.sprinting = dir.length() > 6.0 and p.stamina > 10.0
+			p.sprinting = dist > 6.5 and p.stamina > 12.0
 	else:
 		p.move_dir = Vector3.ZERO
-		p.sprinting = false
+		if not chase:
+			p.sprinting = false
+
+func _hold_shape(p, rank: int) -> void:
+	pass
 
 func shoot_ai(p, target: Vector3) -> void:
 	var dir = target - p.position
@@ -346,9 +415,9 @@ func pass_ai(p) -> bool:
 			continue
 		var dx = (q.position.x - p.position.x) * s
 		var dist = q.position.distance_to(p.position)
-		if dist < 2.5 or dist > 18.0:
+		if dist < 2.2 or dist > 24.0:
 			continue
-		var sc = dx * 1.1 - absf(q.position.z) * 0.1 - dist * 0.08
+		var sc = dx * 1.15 - absf(q.position.z) * 0.1 - dist * 0.06
 		if sc > best_sc:
 			best_sc = sc
 			best = q
@@ -361,7 +430,7 @@ func pass_ai(p) -> bool:
 	if dist2 < 0.6:
 		return false
 	dir = dir.normalized()
-	kick_ball(p, dir, clampf(9.5 + dist2 * 0.8, 9.5, 19.0), 1.0 + dist2 * 0.08)
+	kick_ball(p, dir, clampf(9.5 + dist2 * 0.8, 9.5, 20.0), 1.0 + dist2 * 0.08)
 	return true
 
 func kick_ball(f, dir: Vector3, speed: float, loft: float) -> void:
@@ -426,7 +495,7 @@ func human_pass() -> void:
 			continue
 		var dx = (p.position.x - f.position.x) * s
 		var dist = p.position.distance_to(f.position)
-		if dist < 2.2 or dist > 20.0:
+		if dist < 2.0 or dist > 22.0:
 			continue
 		var sc = dx * 1.2 - absf(p.position.z) * 0.12 - dist * 0.08
 		if sc > best_sc:
@@ -442,6 +511,43 @@ func human_pass() -> void:
 		return
 	dir = dir.normalized()
 	kick_ball(f, dir, clampf(9.0 + dist2 * 0.85, 9.0, 20.0), 1.0 + dist2 * 0.08)
+
+func human_through() -> void:
+	var f = controlled
+	if f == null or phase != "playing":
+		return
+	if ball_owner != f and f.position.distance_to(Vector3(ball_pos.x, 0.0, ball_pos.z)) > 1.6:
+		return
+	var s = team_sign(f.team)
+	var best = null
+	var best_sc = -999.0
+	for p in players:
+		if p == f or p.team != f.team or p.is_keeper:
+			continue
+		var dx = (p.position.x - f.position.x) * s
+		if dx < 0.5:
+			continue
+		var dist = p.position.distance_to(f.position)
+		if dist > 28.0:
+			continue
+		var sc = dx * 1.35 - absf(p.position.z) * 0.08
+		if String(p.role) == "FWD":
+			sc = sc + 1.8
+		if sc > best_sc:
+			best_sc = sc
+			best = p
+	var target = Vector3(f.position.x + s * 18.0, 0.0, clampf(f.position.z * 0.4, -3.0, 3.0))
+	if best != null:
+		target = Vector3(best.position.x + s * 4.5, 0.0, best.position.z * 0.8)
+	var dir = target - f.position
+	dir.y = 0.0
+	if dir.length() < 0.5:
+		dir = Vector3(s, 0.0, 0.0)
+	dir = dir.normalized()
+	var dist2 = f.position.distance_to(target)
+	kick_ball(f, dir, clampf(19.0 + dist2 * 0.25, 19.0, 25.5), 5.0 + clampf(dist2 * 0.07, 0.0, 1.6))
+	game.play_sfx("kick", -2.0, 0.9)
+	game.cam_shake(0.06)
 
 func _update_ball(delta: float) -> void:
 	if ball_owner != null:
@@ -475,7 +581,7 @@ func _update_ball(delta: float) -> void:
 			if p.stun_t > 0.2:
 				continue
 			var d = p.position.distance_to(Vector3(ball_pos.x, 0.0, ball_pos.z))
-			var reach = 1.25 if p.is_keeper else 1.02
+			var reach = 1.25 if p.is_keeper else 1.05
 			if d < reach and d < nd:
 				nd = d
 				nearest = p
@@ -554,9 +660,9 @@ func _check_steal(delta: float) -> void:
 			continue
 		var d = p.position.distance_to(holder.position)
 		if d < 0.95:
-			var chance = 2.0 * delta
+			var chance = 1.8 * delta
 			if p.is_human:
-				chance = 1.5 * delta
+				chance = 1.4 * delta
 			if randf() < chance:
 				ball_owner = p
 				ball_lock = 0.15
@@ -596,7 +702,7 @@ func _on_goal(team: int) -> void:
 	for p in players:
 		p.move_dir = Vector3.ZERO
 		p.sprinting = false
-		if p.team == team and p != scorer and p.position.distance_to(ball_pos) < 9.0:
+		if p.team == team and p != scorer and p.position.distance_to(ball_pos) < 10.0:
 			p.celebrate_t = 2.2
 	if scorer != null:
 		scorer.celebrate_t = 2.6
