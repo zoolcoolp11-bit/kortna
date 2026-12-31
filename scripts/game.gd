@@ -70,21 +70,21 @@ func _ready() -> void:
 	add_child(stadium)
 	stadium.build(self)
 	for sp in stadium.flood_lights:
-		sp.light_energy = 5.5
+		sp.light_energy = 5.0
 	if stadium.moon != null:
-		stadium.moon.light_energy = 0.45
+		stadium.moon.light_energy = 0.40
 	for c in stadium.get_children():
 		if c is WorldEnvironment:
 			var we = c as WorldEnvironment
 			if we.environment != null:
-				we.environment.ambient_light_energy = 0.52
+				we.environment.ambient_light_energy = 0.50
 				we.environment.tonemap_exposure = 1.0
 	camera = Camera3D.new()
 	camera.fov = 50.0
 	camera.near = 0.1
-	camera.far = 320.0
+	camera.far = 400.0
 	add_child(camera)
-	camera.position = Vector3(24, 16, 24)
+	camera.position = Vector3(24, 22, 24)
 	camera.look_at(Vector3(0, 3.0, 0), Vector3.UP)
 	camera.current = true
 	arena = load("res://scripts/match.gd").new()
@@ -703,8 +703,8 @@ func _start_match() -> void:
 	_shoot_time = 0.0
 	if crowd_player != null:
 		crowd_player.volume_db = -12.0
-	camera.fov = 44.0
-	camera.global_position = Vector3(20, 16, 25)
+	camera.fov = 48.0
+	camera.global_position = Vector3(24, 22, 22)
 	camera.look_at(Vector3(0, 1.0, 0), Vector3.UP)
 
 func _restart_match() -> void:
@@ -813,13 +813,13 @@ func _collect_input(delta: float) -> void:
 func _update_intro_camera() -> void:
 	var k = clampf(state_t / 2.0, 0.0, 1.0)
 	var e = k * k * (3.0 - 2.0 * k)
-	var p0 = Vector3(20, 16, 25)
-	var p1 = Vector3(0.0, 14.5, 23.5)
+	var p0 = Vector3(24, 22, 22)
+	var p1 = Vector3(0.0, 19.5, 20.0)
 	camera.global_position = p0.lerp(p1, e)
 	var l0 = Vector3(0, 1.0, 0)
-	var l1 = Vector3(0, 0.2, 0)
+	var l1 = Vector3(0, 0.0, 0)
 	camera.look_at(l0.lerp(l1, e), Vector3.UP)
-	camera.fov = lerpf(50.0, 42.0, e)
+	camera.fov = lerpf(50.0, 44.0, e)
 	if state_t > 2.0:
 		state = "play"
 		state_t = 0.0
@@ -833,24 +833,24 @@ func _update_intro_camera() -> void:
 
 func _update_play_camera(delta: float) -> void:
 	var bx = arena.ball_pos.x
-	var cam_x = clampf(bx * 0.18, -5.5, 5.5)
-	var cam_target = Vector3(cam_x, 14.5, 23.5)
+	var cam_x = clampf(bx * 0.18, -6.0, 6.0)
+	var cam_target = Vector3(cam_x, 19.5, 20.0)
 	var cp = camera.global_position
-	var np = cp.lerp(cam_target, clampf(delta * 2.8, 0.0, 1.0))
+	var np = cp.lerp(cam_target, clampf(delta * 3.0, 0.0, 1.0))
 	if cam_shake_amt > 0.0:
 		np += Vector3(randf_range(-1.0, 1.0), randf_range(-1.0, 1.0), 0.0) * cam_shake_amt
 	camera.global_position = np
-	var look_x = clampf(bx * 0.25, -4.0, 4.0)
-	camera.look_at(Vector3(look_x, 0.2, 0.0), Vector3.UP)
-	camera.fov = 42.0
+	var look_x = clampf(bx * 0.25, -5.0, 5.0)
+	camera.look_at(Vector3(look_x, 0.0, 0.0), Vector3.UP)
+	camera.fov = 44.0
 
 func _update_goal_camera(delta: float) -> void:
 	var center = arena.ball_pos
 	if arena.scorer != null:
 		center = arena.scorer.position
 	var cx = clampf(center.x - 2.0, -4.0, 10.0)
-	camera.global_position = camera.global_position.lerp(Vector3(cx, 7.5, 17.5), clampf(delta * 2.2, 0.0, 1.0))
-	camera.look_at(Vector3(clampf(center.x, -10.0, 12.0), 1.0, center.z), Vector3.UP)
+	camera.global_position = camera.global_position.lerp(Vector3(cx, 12.5, 13.0), clampf(delta * 2.2, 0.0, 1.0))
+	camera.look_at(Vector3(clampf(center.x, -10.0, 12.0), 0.8, center.z), Vector3.UP)
 	camera.fov = 42.0
 
 func _update_hud() -> void:
@@ -880,12 +880,12 @@ func _physics_process(delta: float) -> void:
 	cam_shake_amt = maxf(cam_shake_amt - delta * 1.6, 0.0)
 	if state == "menu":
 		menu_t += delta
-		orbit_angle += delta * 0.07
-		var r = 28.0
-		var cy = 16.0 + sin(menu_t * 0.25) * 0.6
+		orbit_angle += delta * 0.06
+		var r = 30.0
+		var cy = 22.0 + sin(menu_t * 0.25) * 0.8
 		camera.global_position = Vector3(cos(orbit_angle) * r, cy, sin(orbit_angle) * r * 0.78)
 		camera.look_at(Vector3(0, 3.0, 0), Vector3.UP)
-		camera.fov = 52.0
+		camera.fov = 50.0
 	elif state == "intro":
 		_update_intro_camera()
 	elif state == "play":
@@ -897,9 +897,9 @@ func _physics_process(delta: float) -> void:
 			_update_play_camera(delta)
 		_update_hud()
 	elif state == "ended":
-		orbit_angle += delta * 0.10
-		var r2 = 25.0
-		camera.global_position = Vector3(cos(orbit_angle) * r2, 14.0, sin(orbit_angle) * r2 * 0.8)
+		orbit_angle += delta * 0.08
+		var r2 = 30.0
+		camera.global_position = Vector3(cos(orbit_angle) * r2, 20.0, sin(orbit_angle) * r2 * 0.78)
 		camera.look_at(Vector3(0, 2.0, 0), Vector3.UP)
 		camera.fov = 48.0
 
