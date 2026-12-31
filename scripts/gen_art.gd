@@ -13,7 +13,7 @@ func ball_image() -> Image:
 	]
 	var verts: Array = []
 	for v in raw:
-		verts.append((v as Vector3).normalized())
+		verts.append(v.normalized())
 	for y in range(h):
 		var tv = (float(y) + 0.5) / float(h)
 		var sy = cos(tv * PI)

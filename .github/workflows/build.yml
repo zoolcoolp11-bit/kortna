@@ -219,3 +219,20 @@ jobs:
           body: Automatic build of the latest APK (debug, arm64) — 4v4 night-stadium football with CC0 Quaternius characters, ambientCG textures and CC0 audio.
           files: build/android/kortna-debug.apk
           make_latest: true
+
+      - name: Publish CI logs and asset list
+        if: always()
+        continue-on-error: true
+        run: |
+          mkdir -p ci_logs
+          cp /tmp/smoke.log ci_logs/smoke.log 2>/dev/null || true
+          cp /tmp/autotest.log ci_logs/autotest.log 2>/dev/null || true
+          ls -la assets/models textures audio > ci_logs/assets.txt 2>&1 || true
+          ls -la build/android >> ci_logs/assets.txt 2>&1 || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f ci_logs
+          if ! git diff --cached --quiet; then
+            git commit -m "ci logs [skip ci]"
+            git push
+          fi

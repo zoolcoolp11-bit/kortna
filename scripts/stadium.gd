@@ -97,13 +97,15 @@ func _build_pitch() -> void:
 	apron.position.y = -0.03
 	add_child(apron)
 
-func _add_box(size: Vector3, pos: Vector3, mat, parent = null) -> MeshInstance3D:
+func _add_box(size: Vector3, pos: Vector3, mat, parent = null, no_shadow = false) -> MeshInstance3D:
 	var mi = MeshInstance3D.new()
 	var bm = BoxMesh.new()
 	bm.size = size
 	mi.mesh = bm
 	mi.material_override = mat
 	mi.position = pos
+	if no_shadow:
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if parent == null:
 		add_child(mi)
 	else:
@@ -119,11 +121,11 @@ func _build_lines() -> void:
 	lm.emission_energy_multiplier = 0.35
 	var y = 0.015
 	var w = 0.12
-	_add_box(Vector3(FX * 2.0 + w, 0.02, w), Vector3(0, y, FZ), lm).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_add_box(Vector3(FX * 2.0 + w, 0.02, w), Vector3(0, y, -FZ), lm).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_add_box(Vector3(w, 0.02, FZ * 2.0 + w), Vector3(FX, y, 0), lm).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_add_box(Vector3(w, 0.02, FZ * 2.0 + w), Vector3(-FX, y, 0), lm).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_add_box(Vector3(w, 0.02, FZ * 2.0), Vector3(0, y, 0), lm).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_add_box(Vector3(FX * 2.0 + w, 0.02, w), Vector3(0, y, FZ), lm, null, true)
+	_add_box(Vector3(FX * 2.0 + w, 0.02, w), Vector3(0, y, -FZ), lm, null, true)
+	_add_box(Vector3(w, 0.02, FZ * 2.0 + w), Vector3(FX, y, 0), lm, null, true)
+	_add_box(Vector3(w, 0.02, FZ * 2.0 + w), Vector3(-FX, y, 0), lm, null, true)
+	_add_box(Vector3(w, 0.02, FZ * 2.0), Vector3(0, y, 0), lm, null, true)
 	var torus = MeshInstance3D.new()
 	var tm = TorusMesh.new()
 	tm.inner_radius = 2.75
@@ -143,13 +145,14 @@ func _build_lines() -> void:
 	spot.mesh = cm
 	spot.material_override = lm
 	spot.position = Vector3(0, 0.02, 0)
+	spot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(spot)
 	for sgn in [-1.0, 1.0]:
 		var s = float(sgn)
 		var gx = FX * s
-		_add_box(Vector3(w, 0.02, 6.4), Vector3(gx - s * 4.6, y, 0), lm).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_add_box(Vector3(4.6, 0.02, w), Vector3(gx - s * 2.3, y, 3.2), lm).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_add_box(Vector3(4.6, 0.02, w), Vector3(gx - s * 2.3, y, -3.2), lm).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_add_box(Vector3(w, 0.02, 6.4), Vector3(gx - s * 4.6, y, 0), lm, null, true)
+		_add_box(Vector3(4.6, 0.02, w), Vector3(gx - s * 2.3, y, 3.2), lm, null, true)
+		_add_box(Vector3(4.6, 0.02, w), Vector3(gx - s * 2.3, y, -3.2), lm, null, true)
 		var ps = MeshInstance3D.new()
 		var pcm = CylinderMesh.new()
 		pcm.top_radius = 0.1
@@ -158,6 +161,7 @@ func _build_lines() -> void:
 		ps.mesh = pcm
 		ps.material_override = lm
 		ps.position = Vector3(gx - s * 3.2, 0.02, 0)
+		ps.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(ps)
 
 func _build_goals() -> void:
@@ -165,60 +169,59 @@ func _build_goals() -> void:
 	post_mat.albedo_color = Color(0.96, 0.96, 0.98)
 	post_mat.roughness = 0.35
 	post_mat.metallic = 0.2
+	var m_back = models.net_material(10.0, 4.0)
+	var m_side = models.net_material(4.0, 4.0)
 	for sgn in [-1.0, 1.0]:
 		var s = float(sgn)
 		var gx = FX * s
 		for zs in [-1.0, 1.0]:
 			var z = float(zs) * GOAL_W
-			var post = MeshInstance3D.new()
 			var pc = CylinderMesh.new()
 			pc.top_radius = 0.06
 			pc.bottom_radius = 0.06
 			pc.height = GOAL_H + 0.06
 			pc.radial_segments = 10
+			var post = MeshInstance3D.new()
 			post.mesh = pc
 			post.material_override = post_mat
 			post.position = Vector3(gx, (GOAL_H + 0.06) * 0.5, z)
 			add_child(post)
-			var bp = MeshInstance3D.new()
 			var bpc = CylinderMesh.new()
 			bpc.top_radius = 0.045
 			bpc.bottom_radius = 0.045
 			bpc.height = 1.76
 			bpc.radial_segments = 8
+			var bp = MeshInstance3D.new()
 			bp.mesh = bpc
 			bp.material_override = post_mat
 			bp.position = Vector3(gx + s * 1.55, 0.88, z)
 			add_child(bp)
-		var bar = MeshInstance3D.new()
 		var bc = CylinderMesh.new()
 		bc.top_radius = 0.06
 		bc.bottom_radius = 0.06
 		bc.height = GOAL_W * 2.0 + 0.12
 		bc.radial_segments = 10
+		var bar = MeshInstance3D.new()
 		bar.mesh = bc
 		bar.material_override = post_mat
 		bar.rotation.x = PI * 0.5
 		bar.position = Vector3(gx, GOAL_H + 0.06, 0)
 		add_child(bar)
-		var tbar = MeshInstance3D.new()
 		var tbc = CylinderMesh.new()
 		tbc.top_radius = 0.045
 		tbc.bottom_radius = 0.045
 		tbc.height = GOAL_W * 2.0
 		tbc.radial_segments = 8
+		var tbar = MeshInstance3D.new()
 		tbar.mesh = tbc
 		tbar.material_override = post_mat
 		tbar.rotation.x = PI * 0.5
 		tbar.position = Vector3(gx + s * 1.55, 1.76, 0)
 		add_child(tbar)
-		# nets as thin slabs with net texture
-		var m_back = models.net_material(10.0, 4.0)
-		_add_box(Vector3(0.03, 1.76, GOAL_W * 2.0), Vector3(gx + s * 1.55, 0.88, 0), m_back).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_add_box(Vector3(1.55, 0.03, GOAL_W * 2.0), Vector3(gx + s * 0.78, GOAL_H, 0), m_back).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		var m_side = models.net_material(4.0, 4.0)
-		_add_box(Vector3(1.55, 1.76, 0.03), Vector3(gx + s * 0.78, 0.88, GOAL_W), m_side).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_add_box(Vector3(1.55, 1.76, 0.03), Vector3(gx + s * 0.78, 0.88, -GOAL_W), m_side).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_add_box(Vector3(0.03, 1.76, GOAL_W * 2.0), Vector3(gx + s * 1.55, 0.88, 0), m_back, null, true)
+		_add_box(Vector3(1.55, 0.03, GOAL_W * 2.0), Vector3(gx + s * 0.78, GOAL_H, 0), m_back, null, true)
+		_add_box(Vector3(0.03, 1.76, 1.55), Vector3(gx + s * 0.78, 0.88, GOAL_W), m_side, null, true)
+		_add_box(Vector3(0.03, 1.76, 1.55), Vector3(gx + s * 0.78, 0.88, -GOAL_W), m_side, null, true)
 
 func _add_label(text: String, pos: Vector3, rot_y: float, px: float) -> Label3D:
 	var lb = Label3D.new()
@@ -324,13 +327,13 @@ func _build_floodlights() -> void:
 	var lamp_mat = models.glow_mat(Color(1.0, 0.95, 0.82), 4.0)
 	var positions = [Vector3(18.0, 0, 12.2), Vector3(-18.0, 0, 12.2), Vector3(18.0, 0, -12.2), Vector3(-18.0, 0, -12.2)]
 	for p in positions:
-		var base = p as Vector3
-		var pole = MeshInstance3D.new()
+		var base: Vector3 = p
 		var pc = CylinderMesh.new()
 		pc.top_radius = 0.16
 		pc.bottom_radius = 0.26
 		pc.height = 15.0
 		pc.radial_segments = 8
+		var pole = MeshInstance3D.new()
 		pole.mesh = pc
 		pole.material_override = pole_mat
 		pole.position = base + Vector3(0, 7.5, 0)
@@ -342,17 +345,17 @@ func _build_floodlights() -> void:
 		_add_box(Vector3(3.4, 1.7, 0.3), Vector3.ZERO, pole_mat, head)
 		for lx in range(-2, 2):
 			for ly in range(-1, 1):
-				var lamp = MeshInstance3D.new()
 				var lb = BoxMesh.new()
 				lb.size = Vector3(0.62, 0.62, 0.12)
+				var lamp = MeshInstance3D.new()
 				lamp.mesh = lb
 				lamp.material_override = lamp_mat
 				lamp.position = Vector3(0.80 * float(lx) + 0.40, 0.45 * float(ly) + 0.22, -0.22)
 				lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				head.add_child(lamp)
-		var halo = MeshInstance3D.new()
 		var hq = QuadMesh.new()
 		hq.size = Vector2(7.0, 7.0)
+		var halo = MeshInstance3D.new()
 		halo.mesh = hq
 		halo.material_override = models.additive_mat("glow", Color(1.0, 0.9, 0.65, 0.85), true)
 		halo.position = Vector3(0, 0, -0.6)
@@ -367,13 +370,13 @@ func _build_floodlights() -> void:
 		sp.shadow_enabled = false
 		head.add_child(sp)
 		flood_lights.append(sp)
-		var beam = MeshInstance3D.new()
 		var bcm = CylinderMesh.new()
 		bcm.top_radius = 5.2
 		bcm.bottom_radius = 0.5
 		bcm.height = 17.0
 		bcm.radial_segments = 12
 		bcm.rings = 1
+		var beam = MeshInstance3D.new()
 		beam.mesh = bcm
 		beam.material_override = models.additive_mat("beam", Color(1.0, 0.95, 0.8, 0.18), false)
 		beam.rotation.x = -PI * 0.5
@@ -382,9 +385,9 @@ func _build_floodlights() -> void:
 		head.add_child(beam)
 
 func _build_scoreboard() -> void:
-	var panel = MeshInstance3D.new()
 	var bm = BoxMesh.new()
 	bm.size = Vector3(0.3, 3.0, 6.4)
+	var panel = MeshInstance3D.new()
 	panel.mesh = bm
 	panel.material_override = models.color_mat(Color(0.02, 0.025, 0.04), 0.5)
 	panel.position = Vector3(17.9, 8.6, 0)
@@ -415,12 +418,12 @@ func _add_palm(pos: Vector3, sc: float) -> void:
 	add_child(root)
 	var trunk_mat = models.color_mat(Color(0.28, 0.20, 0.12), 0.95)
 	var leaf_mat = models.color_mat(Color(0.08, 0.24, 0.09), 0.9)
-	var trunk = MeshInstance3D.new()
 	var tc = CylinderMesh.new()
 	tc.top_radius = 0.14
 	tc.bottom_radius = 0.22
 	tc.height = 7.0
 	tc.radial_segments = 8
+	var trunk = MeshInstance3D.new()
 	trunk.mesh = tc
 	trunk.material_override = trunk_mat
 	trunk.position = Vector3(0, 3.5, 0)
@@ -505,12 +508,11 @@ func _build_surroundings() -> void:
 		var d = rng.randf_range(5.0, 8.0)
 		var house = _add_box(Vector3(w, h, d), Vector3(x, h * 0.5, z), house_mats[i % house_mats.size()])
 		house.rotation.y = -ang + PI * 0.5
-		var win = _add_box(Vector3(w * 0.8, h * 0.55, 0.1), Vector3.ZERO, win_mat, house)
+		var win = _add_box(Vector3(w * 0.8, h * 0.55, 0.1), Vector3.ZERO, win_mat, house, true)
 		win.position = Vector3(0, h * 0.06, d * 0.5 + 0.07)
-		win.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var palm_pos = [Vector3(20.5, 0, 16.0), Vector3(-20.5, 0, 16.0), Vector3(20.5, 0, -16.0), Vector3(-20.5, 0, -16.0), Vector3(24.0, 0, 6.0), Vector3(-24.0, 0, -7.0)]
 	for pp in palm_pos:
-		_add_palm(pp as Vector3, rng.randf_range(0.85, 1.15))
+		_add_palm(pp, rng.randf_range(0.85, 1.15))
 	_build_water_tower(Vector3(26.0, 0, 24.0))
 
 func apply_quality(shadows_on: bool, high: bool, crowd_on: bool) -> void:
