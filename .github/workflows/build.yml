@@ -1,0 +1,221 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  android-debug:
+    name: Android Debug APK
+    runs-on: ubuntu-24.04
+    container:
+      image: barichello/godot-ci:4.3
+    env:
+      GODOT_VERSION: 4.3
+      EXPORT_NAME: kortna
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Normalize GDScript typing
+        run: |
+          sed -i 's/:=/=/g' scripts/*.gd tools/*.gd
+          grep -rn ':=' scripts/ tools/ && exit 1 || true
+
+      - name: Fetch Arabic font (Noto Kufi) with bundled fallback
+        run: |
+          fetch_font() {
+            rm -f /tmp/font.ttf
+            if command -v wget >/dev/null 2>&1; then
+              timeout 40 wget -q -T 25 --tries=1 --user-agent="Mozilla/5.0" -O /tmp/font.ttf "$1" || true
+            elif command -v curl >/dev/null 2>&1; then
+              curl -fsSL --retry 2 --connect-timeout 20 --max-time 120 -o /tmp/font.ttf "$1" || true
+            fi
+            if [ -s /tmp/font.ttf ] && [ "$(stat -c%s /tmp/font.ttf)" -gt 15000 ] && [ "$(head -c 1 /tmp/font.ttf)" != "<" ]; then
+              cp /tmp/font.ttf fonts/DroidKufi-Arabic.ttf
+              echo "font ok: Noto Kufi"
+              return 0
+            fi
+            return 1
+          }
+          mkdir -p fonts
+          fetch_font "https://raw.githubusercontent.com/google/fonts/main/ofl/notokufiarabic/NotoKufiArabic%5Bwght%5D.ttf" \
+            || fetch_font "https://github.com/google/fonts/raw/main/ofl/notokufiarabic/NotoKufiArabic%5Bwght%5D.ttf" \
+            || echo "using bundled Droid Kufi fallback font"
+          ls -la fonts
+
+      - name: Generate procedural textures and app icons
+        run: |
+          godot --headless --script tools/make_art.gd
+          godot --headless --script tools/make_icon.gd
+          ls -la textures icon_*.png
+
+      - name: Fetch free CC0 3D characters (Quaternius UAL, CC0)
+        continue-on-error: true
+        run: |
+          set -u
+          mkdir -p assets/models
+          fetch_model() {
+            out="$1"; url="$2"
+            for attempt in 1 2 3; do
+              rm -f "/tmp/${out}"
+              if command -v curl >/dev/null 2>&1; then
+                curl -fsSL --connect-timeout 20 --max-time 150 -A "Mozilla/5.0" -o "/tmp/${out}" "$url" && break || true
+              elif command -v wget >/dev/null 2>&1; then
+                timeout 90 wget -q -T 40 --tries=1 --user-agent="Mozilla/5.0" -O "/tmp/${out}" "$url" && break || true
+              fi
+              sleep 2
+            done
+            if [ -s "/tmp/${out}" ] && [ "$(head -c 4 "/tmp/${out}" 2>/dev/null)" = "glTF" ]; then
+              cp "/tmp/${out}" "assets/models/${out}"
+              echo "model ok: ${out} ($(stat -c%s "assets/models/${out}") bytes)"
+            else
+              echo "model skipped: ${out}"
+            fi
+          }
+          base="https://raw.githubusercontent.com/Yametech12/ghostname-3d-assets/main/models"
+          fetch_model char_1.glb "$base/Casual_Male.glb"
+          fetch_model char_2.glb "$base/Casual2_Male.glb"
+          fetch_model char_3.glb "$base/Casual3_Male.glb"
+          fetch_model char_4.glb "$base/Casual_Bald.glb"
+          fetch_model char_5.glb "$base/Worker_Male.glb"
+          fetch_model char_6.glb "$base/Suit_Male.glb"
+          fetch_model char_7.glb "$base/OldClassy_Male.glb"
+          fetch_model char_8.glb "$base/Doctor_Male_Young.glb"
+          fetch_model char_9.glb "$base/Worker_Female.glb"
+          fetch_model char_10.glb "$base/Casual_Female.glb"
+          fetch_model char_11.glb "$base/Casual2_Female.glb"
+          fetch_model char_12.glb "$base/OldClassy_Female.glb"
+          fetch_model palm.glb "https://mint.gg/free-3d-models/download/palm-tree.glb"
+          ls -la assets/models || true
+
+      - name: Fetch CC0 textures (ambientCG)
+        continue-on-error: true
+        run: |
+          set -u
+          mkdir -p textures
+          fetch() {
+            url="$1"; out="$2"
+            if command -v wget >/dev/null 2>&1; then
+              timeout 40 wget -q -T 25 --tries=1 --user-agent="Mozilla/5.0" -O "$out" "$url" && return 0
+            fi
+            if command -v curl >/dev/null 2>&1; then
+              curl -fsSL --retry 2 --connect-timeout 20 --max-time 120 -o "$out" "$url" && return 0
+            fi
+            return 1
+          }
+          grab_tex() {
+            name="$1"; asset="$2"
+            url="https://ambientcg.com/get?file=${asset}_1K-JPG.zip"
+            if fetch "$url" "/tmp/${name}.zip"; then
+              rm -rf "/tmp/tex_${name}"
+              mkdir -p "/tmp/tex_${name}"
+              if command -v unzip >/dev/null 2>&1; then
+                unzip -o -q "/tmp/${name}.zip" -d "/tmp/tex_${name}" || true
+              fi
+              color=$(find "/tmp/tex_${name}" -iname "*_Color.jpg" | head -n 1)
+              nrm=$(find "/tmp/tex_${name}" -iname "*_NormalGL.jpg" | head -n 1)
+              rough=$(find "/tmp/tex_${name}" -iname "*_Roughness.jpg" | head -n 1)
+              if [ -n "$color" ] && [ -s "$color" ]; then cp "$color" "textures/${name}_color.jpg"; echo "texture ok: ${name} (${asset})"; fi
+              if [ -n "$nrm" ] && [ -s "$nrm" ]; then cp "$nrm" "textures/${name}_normal.jpg"; fi
+              if [ -n "$rough" ] && [ -s "$rough" ]; then cp "$rough" "textures/${name}_rough.jpg"; fi
+            else
+              echo "texture skipped: ${name} (${asset})"
+            fi
+          }
+          grab_tex grass Grass004
+          grab_tex plaster Plaster001
+          grab_tex paving PavingStones026
+          grab_tex brick Bricks075A
+          grab_tex asphalt Asphalt026A
+          ls -la textures || true
+
+      - name: Fetch CC0 audio recordings (synth fallback in game)
+        continue-on-error: true
+        run: |
+          set -u
+          mkdir -p audio
+          fetch() {
+            url="$1"; out="$2"
+            if command -v curl >/dev/null 2>&1; then
+              curl -fsSL --retry 2 --connect-timeout 20 --max-time 150 -A "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36" -o "$out" "$url" && return 0
+            fi
+            if command -v wget >/dev/null 2>&1; then
+              timeout 90 wget -q -T 40 --tries=1 --user-agent="Mozilla/5.0" -O "$out" "$url" && return 0
+            fi
+            return 1
+          }
+          is_ogg() { [ "$(head -c 4 "$1" 2>/dev/null)" = "OggS" ]; }
+          is_wav() { [ "$(head -c 4 "$1" 2>/dev/null)" = "RIFF" ]; }
+          if fetch "https://opengameart.org/sites/default/files/crowd_shouting_0.ogg" "/tmp/crowd.ogg"; then
+            if is_ogg "/tmp/crowd.ogg"; then cp /tmp/crowd.ogg audio/crowd.ogg; echo "audio ok: crowd (OpenGameArt CC0)"; fi
+          fi
+          if fetch "https://upload.wikimedia.org/wikipedia/commons/7/7d/218318_splicesound_referee-whistle-blow-gymnasium.wav" "/tmp/whistle.wav"; then
+            if is_wav "/tmp/whistle.wav"; then cp /tmp/whistle.wav audio/whistle.wav; echo "audio ok: whistle (Wikimedia Commons)"; fi
+          fi
+          if fetch "https://opengameart.org/sites/default/files/Well%20Done%20CCBY3.ogg" "/tmp/applause.ogg"; then
+            if is_ogg "/tmp/applause.ogg"; then cp /tmp/applause.ogg audio/applause.ogg; echo "audio ok: applause (OpenGameArt CC0)"; fi
+          fi
+          ls -la audio || true
+
+      - name: Setup Godot templates and editor settings
+        run: |
+          mkdir -v -p ~/.local/share/godot/export_templates/
+          mkdir -v -p ~/.config/
+          mv /root/.config/godot ~/.config/godot
+          mv /root/.local/share/godot/export_templates/${GODOT_VERSION}.stable ~/.local/share/godot/export_templates/${GODOT_VERSION}.stable
+
+      - name: Import project
+        run: |
+          godot --headless --verbose --editor --quit
+
+      - name: Smoke test (headless)
+        run: |
+          godot --headless --audio-driver Dummy --path . --quit-after 8 2>&1 | tee /tmp/smoke.log || true
+          if grep -q "SCRIPT ERROR" /tmp/smoke.log; then
+            echo "SCRIPT ERROR found in smoke test"
+            grep -A 6 "SCRIPT ERROR" /tmp/smoke.log | head -100
+            exit 1
+          fi
+
+      - name: Automated match self-test (headless)
+        run: |
+          timeout 150 godot --headless --audio-driver Dummy --path . -- autotest 2>&1 | tee /tmp/autotest.log || true
+          if grep -q "SCRIPT ERROR" /tmp/autotest.log; then
+            echo "SCRIPT ERROR found in autotest"
+            grep -A 6 "SCRIPT ERROR" /tmp/autotest.log | head -120
+            exit 1
+          fi
+          grep "AUTOTEST" /tmp/autotest.log || true
+          if ! grep -q "AUTOTEST PASS" /tmp/autotest.log; then
+            echo "autotest did not pass"
+            tail -60 /tmp/autotest.log
+            exit 1
+          fi
+
+      - name: Export Android debug APK
+        run: |
+          mkdir -v -p build/android
+          godot --headless --verbose --export-debug "Android" "$(readlink -f build/android)/${EXPORT_NAME}-debug.apk"
+          ls -la build/android
+          stat -c '%n %s bytes' build/android/${EXPORT_NAME}-debug.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kortna-debug-apk
+          path: build/android/kortna-debug.apk
+
+      - name: Attach APK to release (direct download link)
+        continue-on-error: true
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: كورتنا (Kortna) - latest APK
+          body: Automatic build of the latest APK (debug, arm64) — 4v4 night-stadium football with CC0 Quaternius characters, ambientCG textures and CC0 audio.
+          files: build/android/kortna-debug.apk
+          make_latest: true
