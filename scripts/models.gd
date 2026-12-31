@@ -8,6 +8,7 @@ var _mats = {}
 var _tex = {}
 var _scenes = {}
 var _kit_cache = {}
+var _surf_cache = {}
 var _art = null
 var _football_scene = null
 var _football_checked = false
@@ -37,7 +38,7 @@ func gen_texture(name: String):
 	var t = texture(key)
 	if t == null:
 		var a = _art_ref()
-		var img: Image = null
+		var img = null
 		match name:
 			"ball": img = a.ball_image()
 			"net": img = a.net_image()
@@ -130,17 +131,18 @@ func grass_material() -> ShaderMaterial:
 	var sh = Shader.new()
 	sh.code = """shader_type spatial;
 render_mode cull_back, diffuse_burley, specular_schlick_ggx;
-uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform bool use_tex = false;
-uniform vec2 tiling = vec2(22.0, 15.0);
+uniform vec2 tiling = vec2(11.0, 8.0);
+uniform float stripe_count = 14.0;
 void fragment() {
-	vec3 c = vec3(0.045, 0.155, 0.050);
-	if (use_tex) { c = texture(albedo_tex, UV * tiling).rgb * vec3(0.56, 0.70, 0.52); }
-	float s = step(0.5, fract(UV.x * 18.0));
-	c *= mix(0.84, 1.08, s);
+	vec3 c = vec3(0.075, 0.270, 0.085);
+	if (use_tex) { c = texture(albedo_tex, UV * tiling).rgb * vec3(0.62, 0.88, 0.58); }
+	float s = step(0.5, fract(UV.x * stripe_count));
+	c *= mix(0.90, 1.08, s);
 	ALBEDO = c;
-	ROUGHNESS = 0.95;
-	SPECULAR = 0.05;
+	ROUGHNESS = 0.96;
+	SPECULAR = 0.04;
 }
 """
 	m.shader = sh
@@ -151,15 +153,15 @@ void fragment() {
 	_mats["grass_shader"] = m
 	return m
 
-func crowd_material(uv_x = 8.0) -> StandardMaterial3D:
-	var key = "crowd|%.1f" % uv_x
+func crowd_material(tiles = 5.0) -> StandardMaterial3D:
+	var key = "crowd|%.1f" % tiles
 	if _mats.has(key):
 		return _mats[key]
 	var m = StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.albedo_texture = gen_texture("crowd")
-	m.albedo_color = Color(1.05, 1.05, 1.1)
-	m.uv1_scale = Vector3(uv_x, 1.0, 1.0)
+	m.albedo_color = Color(0.78, 0.80, 0.86)
+	m.uv1_scale = Vector3(tiles, 0.5, 1.0)
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mats[key] = m
 	return m
@@ -241,10 +243,8 @@ func spawn_palm(target_h: float):
 		return null
 	var boxes: Array = []
 	_collect_aabb(inst, Transform3D.IDENTITY, boxes)
-	var box: AABB
-	if boxes.is_empty():
-		box = AABB(Vector3(-1, 0, -1), Vector3(2, 7, 2))
-	else:
+	var box = AABB(Vector3(-1, 0, -1), Vector3(2, 7, 2))
+	if not boxes.is_empty():
 		box = boxes[0]
 		for i in range(1, boxes.size()):
 			box = box.merge(boxes[i])
@@ -256,8 +256,89 @@ func spawn_palm(target_h: float):
 	holder.add_child(inst)
 	return holder
 
-func _kit_key(mat, col: Color) -> String:
-	return "%s|%s|%s" % [String(mat.resource_path), String(mat.resource_name), col.to_html(false)]
+func _kit_key(mat, col: Color, role: String) -> String:
+	var nm = ""
+	var rp = ""
+	if mat != null:
+		nm = String(mat.resource_name)
+		rp = String(mat.resource_path)
+	return "%s|%s|%s|%s" % [rp, nm, col.to_html(false), role]
+
+func _has_any(hay: String, words: Array) -> bool:
+	for w in words:
+		if hay.find(String(w)) >= 0:
+			return true
+	return false
+
+func _surface_metric(mesh, i: int) -> Array:
+	var out = [0.0, 0.0, 0.0, 0]
+	if mesh == null:
+		return out
+	var key = str(mesh.get_instance_id()) + "|" + str(i)
+	if _surf_cache.has(key):
+		return _surf_cache[key]
+	if mesh is ArrayMesh:
+		var arr = mesh.surface_get_arrays(i)
+		if arr != null and arr.size() > 0:
+			var vs = arr[Mesh.ARRAY_VERTEX]
+			if vs != null and vs.size() > 0:
+				var sum_y = 0.0
+				var lo = 999.0
+				var hi = -999.0
+				for k in range(vs.size()):
+					var y = float(vs[k].y)
+					sum_y += y
+					if y < lo:
+						lo = y
+					if y > hi:
+						hi = y
+				out = [sum_y / float(vs.size()), lo, hi, vs.size()]
+	_surf_cache[key] = out
+	return out
+
+func _surface_role(mi: MeshInstance3D, i: int) -> String:
+	var mesh = mi.mesh
+	var mat = null
+	var mk = "orig_mat_%d" % i
+	if mi.has_meta(mk):
+		mat = mi.get_meta(mk)
+	else:
+		mat = mi.get_active_material(i)
+	var hint = String(mi.name).to_lower()
+	if mesh != null:
+		hint += " " + String(mesh.resource_name).to_lower()
+	if mat != null:
+		hint += " " + String(mat.resource_name).to_lower()
+		if mat is StandardMaterial3D:
+			var sm = mat as StandardMaterial3D
+			if sm.albedo_texture != null:
+				hint += " " + String(sm.albedo_texture.resource_path).to_lower()
+	# keep skin, hair, boots and accessories in their original materials
+	if _has_any(hint, ["face", "skin", "hair", "beard", "eye", "brow", "mouth", "tooth", "ear"]):
+		return ""
+	if _has_any(hint, ["boot", "shoe", "stud", "cleat", "glove", "leather", "sole"]):
+		return ""
+	if _has_any(hint, ["sock", "stocking"]):
+		return "sock"
+	if _has_any(hint, ["short", "pant", "trunk", "waist"]):
+		return "shorts"
+	if _has_any(hint, ["shirt", "jersey", "top", "torso", "chest", "kit", "vest", "singlet", "jacket", "hoodie"]):
+		return "shirt"
+	# geometry fallback by height of the surface in the bind pose (model is 1.8 m)
+	var met = _surface_metric(mesh, i)
+	if int(met[3]) <= 0:
+		return ""
+	var lo2 = float(met[1])
+	var hi2 = float(met[2])
+	if hi2 <= 0.30:
+		return ""
+	if hi2 <= 0.55 and lo2 <= 0.22:
+		return "sock"
+	if lo2 >= 0.55 and hi2 <= 1.10:
+		return "shorts"
+	if lo2 >= 0.85 and hi2 <= 1.65:
+		return "shirt"
+	return ""
 
 func retint_character(root: Node, kit: Color, shorts: Color) -> bool:
 	if DisplayServer.get_name() == "headless":
@@ -276,28 +357,26 @@ func retint_character(root: Node, kit: Color, shorts: Color) -> bool:
 			if mat == null:
 				continue
 			var mk = "orig_mat_%d" % i
-			var base_mat = mat
-			if mi.has_meta(mk):
-				base_mat = mi.get_meta(mk)
-			else:
+			if not mi.has_meta(mk):
 				mi.set_meta(mk, mat)
-			var nm = String(base_mat.resource_name).to_lower()
-			var is_shirt = nm.find("shirt") >= 0 or nm.find("jersey") >= 0 or nm.find("top") >= 0 or nm.find("torso") >= 0 or nm.find("jacket") >= 0 or nm.find("hoodie") >= 0 or nm.find("kit") >= 0 or nm.find("vest") >= 0 or nm.find("singlet") >= 0
-			var is_shorts = nm.find("pant") >= 0 or nm.find("short") >= 0 or nm.find("leg") >= 0 or nm.find("jean") >= 0 or nm.find("trouser") >= 0
-			var is_sock = nm.find("sock") >= 0
-			if not is_shirt and not is_shorts and not is_sock:
+			var role = _surface_role(mi, i)
+			if role == "":
 				continue
-			var col = kit if (is_shirt or is_sock) else shorts
-			if is_shirt:
+			var col = kit
+			if role == "shorts":
+				col = shorts
+			if role == "shirt":
 				shirt_done = true
-			var key = _kit_key(base_mat, col)
+			var base_mat = mi.get_meta(mk)
+			var key = _kit_key(base_mat, col, role)
 			if not _kit_cache.has(key):
 				var dup = base_mat.duplicate() as StandardMaterial3D
 				if dup == null:
 					continue
 				dup.albedo_color = col
-				if dup.albedo_texture != null:
-					dup.albedo_texture = null
+				dup.albedo_texture = null
+				dup.metallic = 0.0
+				dup.roughness = 0.82
 				_kit_cache[key] = dup
 			mi.set_surface_override_material(i, _kit_cache[key])
 	return shirt_done
