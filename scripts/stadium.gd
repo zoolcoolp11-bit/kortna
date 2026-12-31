@@ -441,13 +441,13 @@ func _crowd_material():
 func _crowd_color(rng) -> Color:
 	var team = game.teams.team_by_id(game.user_team_id)
 	var r = rng.randf()
-	if r < 0.42:
+	if r < 0.36:
 		var c1 = Color(team["shirt"])
 		return c1.lightened(rng.randf_range(-0.18, 0.25)) * 0.80
-	elif r < 0.54:
+	elif r < 0.46:
 		var c2 = Color(team["shorts"])
 		return c2.lightened(rng.randf_range(-0.08, 0.05)) * 0.80
-	elif r < 0.60:
+	elif r < 0.51:
 		var c3 = Color(team["gk"])
 		return c3.lightened(rng.randf_range(-0.10, 0.05)) * 0.80
 	var p = CROWD_PALETTE[int(rng.randf() * float(CROWD_PALETTE.size())) % CROWD_PALETTE.size()]
@@ -613,7 +613,6 @@ func _build_roof() -> void:
 		side.rotation.z = s * 0.10
 		_add_box(Vector3(0.28, 0.46, 31.0), Vector3(s * 23.62, 8.98, 0.0), trim_mat, null, true)
 		_add_box(Vector3(0.10, 0.06, 30.0), Vector3(s * 23.45, 8.72, 0.0), strip_mat, null, true)
-	# corner blocks and roof slabs close the bowl
 	for sx2 in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
 			var cx = float(sx2)
@@ -689,13 +688,13 @@ func _build_rig(pos: Vector3, pole_mat, lamp_mat) -> void:
 	var cone = MeshInstance3D.new()
 	var cm = CylinderMesh.new()
 	cm.top_radius = 0.8
-	cm.bottom_radius = 6.8
+	cm.bottom_radius = 5.4
 	cm.height = L
 	cm.radial_segments = 14
 	cm.cap_top = false
 	cm.cap_bottom = false
 	cone.mesh = cm
-	cone.material_override = models.additive_mat("beam", Color(1.0, 0.94, 0.80, 0.30))
+	cone.material_override = models.additive_mat("beam", Color(1.0, 0.94, 0.80, 0.13))
 	var b = Basis.looking_at(dir, Vector3.UP)
 	var node = Node3D.new()
 	node.transform = Transform3D(b, pos)
