@@ -83,14 +83,14 @@ func _add_number(num: int) -> void:
 	var lb = Label3D.new()
 	lb.text = str(num + 1)
 	lb.font = game.ui_font
-	lb.font_size = 72
-	lb.pixel_size = 0.0072
+	lb.font_size = 60
+	lb.pixel_size = 0.0060
 	lb.modulate = Color(1.0, 1.0, 1.0)
-	lb.outline_size = 16
+	lb.outline_size = 14
 	lb.outline_modulate = Color(0.03, 0.03, 0.04, 0.95)
 	lb.shaded = false
 	lb.double_sided = false
-	lb.position = Vector3(0.0, 1.33 * model_scale, -0.205)
+	lb.position = Vector3(0.0, 1.34 * model_scale, -0.205)
 	lb.rotation.y = PI
 	number_label = lb
 	add_child(lb)

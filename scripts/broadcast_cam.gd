@@ -106,7 +106,7 @@ func _intro() -> void:
 
 func shot(which: String) -> void:
 	if which == "menu":
-		_apply(Vector3(30.0, 17.0, 40.0), Vector3(0.0, 2.5, 0.0), 48.0)
+		_apply(Vector3(0.0, 24.0, 44.0), Vector3(0.0, 2.0, -2.0), 48.0)
 	elif which == "play":
 		var t = play_targets()
 		_pos = t[0]

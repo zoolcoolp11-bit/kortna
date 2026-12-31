@@ -184,20 +184,21 @@ func _run() -> void:
 		scorer.set_pose(Vector3(FX - 2.9, 0.0, 0.5), 0.0)
 	var mate1 = _player(0, 9)
 	if mate1 != null and mate1 != scorer:
-		mate1.set_pose(Vector3(FX - 4.7, 0.0, 3.2), 2.2)
+		mate1.set_pose(Vector3(FX - 4.8, 0.0, 2.8), 2.2)
 	var mate2 = _player(0, 8)
 	if mate2 != null and mate2 != scorer:
-		mate2.set_pose(Vector3(FX - 4.9, 0.0, -2.4), -2.2)
+		mate2.set_pose(Vector3(FX - 5.0, 0.0, -1.6), -2.2)
 	var mid = _player(0, 6)
 	if mid != null:
-		mid.set_pose(Vector3(FX - 1.3, 0.0, -1.9), 0.9)
+		mid.set_pose(Vector3(FX - 1.2, 0.0, -2.6), 0.9)
+	# everyone else is sent wide out of the close-up frame
 	for p in game.arena.players:
 		if p == scorer or p == mate1 or p == mate2 or p == mid or p.is_keeper:
 			continue
 		if p.team == 1:
-			p.set_pose(Vector3(FX - 2.4 + float(p.idx % 4) * 0.9, 0.0, -4.4 - float(p.idx % 3) * 1.2), PI)
+			p.set_pose(Vector3(-12.0 - float(p.idx) * 0.9, 0.0, 10.5), PI)
 		else:
-			p.set_pose(Vector3(FX - 7.0 - float(p.idx % 4) * 1.3, 0.0, -4.0 - float(p.idx % 3) * 1.1), PI * 0.5)
+			p.set_pose(Vector3(-12.0 - float(p.idx) * 0.9, 0.0, -10.5), 0.0)
 	game.arena._update_rings()
 	game.arena._update_ball_visuals(0.0)
 	_set_controls(true)
