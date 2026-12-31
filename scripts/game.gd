@@ -6,7 +6,7 @@ static var autostart = false
 var models = null
 var audio = null
 var stadium = null
-var match = null
+var arena = null
 var camera: Camera3D = null
 var ui_font = null
 var controls = null
@@ -63,11 +63,11 @@ func _ready() -> void:
 	camera.position = Vector3(22, 10, 12)
 	camera.look_at(Vector3(0, 2.0, 0), Vector3.UP)
 	camera.current = true
-	match = load("res://scripts/match.gd").new()
-	add_child(match)
-	match.setup(self)
-	match.goal_scored.connect(_on_goal_scored)
-	match.match_ended.connect(_on_match_ended)
+	arena = load("res://scripts/match.gd").new()
+	add_child(arena)
+	arena.setup(self)
+	arena.goal_scored.connect(_on_goal_scored)
+	arena.match_ended.connect(_on_match_ended)
 	_build_hud()
 	_build_menu()
 	_build_overlay()
@@ -416,8 +416,8 @@ func _enter_menu() -> void:
 		controls.show_hud = false
 		controls.banner_t = 0.0
 		controls.reset_inputs()
-	match.phase = "idle"
-	match.reset_match()
+	arena.phase = "idle"
+	arena.reset_match()
 	if crowd_player != null:
 		crowd_player.volume_db = -16.0
 	_update_menu_labels()
@@ -445,15 +445,16 @@ func _on_start_pressed() -> void:
 	_start_match()
 
 func _start_match() -> void:
-	_hide_sub_panels_quiet()
+	settings_root.visible = false
+	about_root.visible = false
 	overlay_root.visible = false
 	if controls != null:
 		controls.enabled = false
 		controls.show_hud = true
 		controls.banner_t = 0.0
 		controls.reset_inputs()
-	match.reset_match()
-	match.phase = "idle"
+	arena.reset_match()
+	arena.phase = "idle"
 	state = "intro"
 	state_t = 0.0
 	menu_root.visible = false
@@ -464,10 +465,6 @@ func _start_match() -> void:
 	camera.fov = 62.0
 	camera.global_position = Vector3(26, 15, 13)
 	camera.look_at(Vector3(0, 2.0, 0), Vector3.UP)
-
-func _hide_sub_panels_quiet() -> void:
-	settings_root.visible = false
-	about_root.visible = false
 
 func _restart_match() -> void:
 	overlay_root.visible = false
@@ -530,13 +527,13 @@ func _collect_input(delta: float) -> void:
 	var wdir = Vector3(-mv.y, 0.0, mv.x)
 	if wdir.length() > 1.0:
 		wdir = wdir.normalized()
-	match.human_dir = wdir
+	arena.human_dir = wdir
 	var sprint = false
 	if controls != null and controls.enabled:
 		sprint = controls.sprint_held
 	if Input.is_key_pressed(KEY_SHIFT):
 		sprint = true
-	match.human_sprint = sprint
+	arena.human_sprint = sprint
 	if controls != null and controls.enabled:
 		if controls.consume_shoot_press():
 			_shoot_charging = true
@@ -544,9 +541,9 @@ func _collect_input(delta: float) -> void:
 		if controls.consume_shoot_release() and _shoot_charging:
 			_shoot_charging = false
 			var power = clampf(0.55 + _shoot_time * 0.85, 0.55, 1.2)
-			match.human_shoot(power)
+			arena.human_shoot(power)
 		if controls.consume_pass():
-			match.human_pass()
+			arena.human_pass()
 	var space = Input.is_key_pressed(KEY_SPACE)
 	if space and not _prev_space:
 		_shoot_charging = true
@@ -554,24 +551,24 @@ func _collect_input(delta: float) -> void:
 	elif not space and _prev_space and _shoot_charging:
 		_shoot_charging = false
 		var power2 = clampf(0.55 + _shoot_time * 0.85, 0.55, 1.2)
-		match.human_shoot(power2)
+		arena.human_shoot(power2)
 	_prev_space = space
 	var e_key = Input.is_key_pressed(KEY_E)
 	if e_key and not _prev_pass:
-		match.human_pass()
+		arena.human_pass()
 	_prev_pass = e_key
 	if _shoot_charging:
 		_shoot_time += delta
 		if _shoot_time > 1.5:
 			_shoot_charging = false
-			match.human_shoot(1.2)
+			arena.human_shoot(1.2)
 
 func _update_intro_camera() -> void:
 	var k = clampf(state_t / 2.4, 0.0, 1.0)
 	var e = k * k * (3.0 - 2.0 * k)
 	var focus = Vector3.ZERO
-	if match.controlled != null:
-		focus = match.controlled.position
+	if arena.controlled != null:
+		focus = arena.controlled.position
 	var p0 = Vector3(26, 15, 13)
 	var p1 = Vector3(focus.x - 8.8, 5.6, focus.z * 0.55)
 	camera.global_position = p0.lerp(p1, e)
@@ -581,7 +578,7 @@ func _update_intro_camera() -> void:
 	if state_t > 2.5:
 		state = "play"
 		state_t = 0.0
-		match.start_play()
+		arena.start_play()
 		if controls != null:
 			controls.enabled = true
 			controls.reset_inputs()
@@ -591,9 +588,9 @@ func _update_intro_camera() -> void:
 
 func _update_play_camera(delta: float) -> void:
 	var focus = Vector3.ZERO
-	if match.controlled != null:
-		focus = match.controlled.position
-	focus = focus.lerp(match.ball_pos, 0.22)
+	if arena.controlled != null:
+		focus = arena.controlled.position
+	focus = focus.lerp(arena.ball_pos, 0.22)
 	var cam_target = Vector3(clampf(focus.x - 8.8, -17.0, 6.0), 5.6, focus.z * 0.6)
 	var cp = camera.global_position
 	var np = cp.lerp(cam_target, clampf(delta * 4.5, 0.0, 1.0))
@@ -604,9 +601,9 @@ func _update_play_camera(delta: float) -> void:
 	camera.fov = 60.0
 
 func _update_goal_camera(delta: float) -> void:
-	var center = match.ball_pos
-	if match.scorer != null:
-		center = match.scorer.position
+	var center = arena.ball_pos
+	if arena.scorer != null:
+		center = arena.scorer.position
 	orbit_angle += delta * 1.4
 	var r = 5.2
 	camera.global_position = Vector3(center.x + cos(orbit_angle) * r, 2.4, center.z + sin(orbit_angle) * r)
@@ -616,19 +613,19 @@ func _update_goal_camera(delta: float) -> void:
 func _update_hud() -> void:
 	if controls == null:
 		return
-	controls.score_a = match.score[0]
-	controls.score_b = match.score[1]
-	var mins = int(match.time_left) / 60
-	var secs = int(match.time_left) % 60
+	controls.score_a = arena.score[0]
+	controls.score_b = arena.score[1]
+	var mins = int(arena.time_left) / 60
+	var secs = int(arena.time_left) % 60
 	var sec_str = _ar(secs)
 	if secs < 10:
 		sec_str = "٠" + sec_str
 	controls.time_text = "%s:%s" % [_ar(mins), sec_str]
 	var st = 1.0
-	if match.controlled != null:
-		st = match.controlled.stamina / 100.0
+	if arena.controlled != null:
+		st = arena.controlled.stamina / 100.0
 	controls.stamina = st
-	stadium.update_scoreboard(match.score[0], match.score[1], controls.time_text)
+	stadium.update_scoreboard(arena.score[0], arena.score[1], controls.time_text)
 
 func _physics_process(delta: float) -> void:
 	state_t += delta
@@ -645,8 +642,8 @@ func _physics_process(delta: float) -> void:
 		_update_intro_camera()
 	elif state == "play":
 		_collect_input(delta)
-		match.update(delta)
-		if match.phase == "goal":
+		arena.update(delta)
+		if arena.phase == "goal":
 			_update_goal_camera(delta)
 		else:
 			_update_play_camera(delta)
@@ -660,9 +657,9 @@ func _physics_process(delta: float) -> void:
 func _on_goal_scored(team: int) -> void:
 	if controls != null:
 		if team == 0:
-			controls.banner_text = "هدف! فريقك %s - %s" % [_ar(match.score[0]), _ar(match.score[1])]
+			controls.banner_text = "هدف! فريقك %s - %s" % [_ar(arena.score[0]), _ar(arena.score[1])]
 		else:
-			controls.banner_text = "هدف الخصم! %s - %s" % [_ar(match.score[0]), _ar(match.score[1])]
+			controls.banner_text = "هدف الخصم! %s - %s" % [_ar(arena.score[0]), _ar(arena.score[1])]
 		controls.banner_t = 2.6
 	cam_shake(0.18)
 	play_sfx("cheer", -1.0)
@@ -693,9 +690,9 @@ func _spawn_confetti() -> void:
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	qm.material = m
 	p.mesh = qm
-	var base = match.ball_pos
-	if match.scorer != null:
-		base = match.scorer.position
+	var base = arena.ball_pos
+	if arena.scorer != null:
+		base = arena.scorer.position
 	p.position = Vector3(base.x, 3.2, base.z)
 	add_child(p)
 	p.emitting = true
@@ -717,16 +714,16 @@ func _on_match_ended() -> void:
 		controls.banner_t = 0.0
 	var title = "تعادل"
 	var body = "المباراة الجاية أحسن."
-	if match.score[0] > match.score[1]:
+	if arena.score[0] > arena.score[1]:
 		title = "فوز!"
 		body = "أحسنت! كورتنا في ملعبنا."
 		play_sfx("win", -2.0)
-	elif match.score[0] < match.score[1]:
+	elif arena.score[0] < arena.score[1]:
 		title = "خسارة"
 		play_sfx("lose", -2.0)
 	else:
 		play_sfx("whistle", -4.0)
-	var sub = "فريقك %s - %s الخصم" % [_ar(match.score[0]), _ar(match.score[1])]
+	var sub = "فريقك %s - %s الخصم" % [_ar(arena.score[0]), _ar(arena.score[1])]
 	_show_overlay(title, sub, body, [
 		{"text": "العب تاني", "cb": _restart_match},
 		{"text": "القائمة الرئيسية", "cb": _to_menu}
@@ -789,8 +786,8 @@ func _run_autotest() -> void:
 			chars_found += 1
 	var anim_list = []
 	var anim_map = {}
-	if match.players.size() > 0:
-		var p0 = match.players[0]
+	if arena.players.size() > 0:
+		var p0 = arena.players[0]
 		if p0.anim != null:
 			anim_list = p0.anim.get_animation_list()
 			anim_map = p0.anim_map
@@ -800,20 +797,20 @@ func _run_autotest() -> void:
 	_start_match()
 	await get_tree().create_timer(0.3).timeout
 	state = "play"
-	match.start_play()
+	arena.start_play()
 	if controls != null:
 		controls.enabled = true
 	await get_tree().create_timer(0.5).timeout
-	var pcount = match.players.size()
-	match.ball_owner = null
-	match.ball_vel = Vector3.ZERO
-	match.ball_pos = Vector3(match.FX + 0.2, 0.5, 0.0)
+	var pcount = arena.players.size()
+	arena.ball_owner = null
+	arena.ball_vel = Vector3.ZERO
+	arena.ball_pos = Vector3(arena.FX + 0.2, 0.5, 0.0)
 	await get_tree().create_timer(0.4).timeout
-	var s1 = match.score[0]
+	var s1 = arena.score[0]
 	await get_tree().create_timer(3.2).timeout
-	match.time_left = 0.35
+	arena.time_left = 0.35
 	await get_tree().create_timer(1.5).timeout
-	print("AUTOTEST players=", pcount, " score=", s1, " full_score=", match.score[0], " state=", state)
+	print("AUTOTEST players=", pcount, " score=", s1, " full_score=", arena.score[0], " state=", state)
 	if pcount == 8 and s1 == 1 and state == "ended":
 		print("AUTOTEST PASS")
 	else:
