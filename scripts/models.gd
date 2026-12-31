@@ -231,6 +231,8 @@ func _collect_aabb(node: Node, xf: Transform3D, out: Array) -> void:
 		_collect_aabb(c, cur, out)
 
 func spawn_palm(target_h: float):
+	if DisplayServer.get_name() == "headless":
+		return null
 	if not ResourceLoader.exists("res://assets/models/palm.glb"):
 		return null
 	var scn = load("res://assets/models/palm.glb")
@@ -275,7 +277,7 @@ func _apply_kit(inst: Node, kit: Color, shorts: Color) -> bool:
 			var dup = mat.duplicate() as StandardMaterial3D
 			if dup == null:
 				continue
-			if nm.find("shirt") >= 0 or nm.find("top") >= 0 or nm.find("torso") >= 0 or nm.find("jacket") >= 0 or nm.find("hoodie") >= 0 or nm.find("body") >= 0:
+			if nm.find("shirt") >= 0 or nm.find("top") >= 0 or nm.find("torso") >= 0 or nm.find("jacket") >= 0 or nm.find("hoodie") >= 0:
 				dup.albedo_color = kit
 				shirt_done = true
 			elif nm.find("pant") >= 0 or nm.find("short") >= 0 or nm.find("leg") >= 0 or nm.find("jean") >= 0 or nm.find("trouser") >= 0:
@@ -299,13 +301,13 @@ func spawn_character(char_idx: int, kit: Color, shorts: Color, height_scale: flo
 	if not shirt_done:
 		var bib = MeshInstance3D.new()
 		var cap = CapsuleMesh.new()
-		cap.radius = 0.205
-		cap.height = 0.60
-		cap.radial_segments = 12
+		cap.radius = 0.22
+		cap.height = 0.58
+		cap.radial_segments = 14
 		cap.rings = 4
 		bib.mesh = cap
 		bib.material_override = color_mat(kit, 0.85)
-		bib.position = Vector3(0.0, 1.18, 0.0)
+		bib.position = Vector3(0.0, 1.20, 0.0)
 		root.add_child(bib)
 	if anim != null:
 		anim.playback_default_blend_time = 0.12
