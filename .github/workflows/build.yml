@@ -218,7 +218,13 @@ jobs:
           [ -f /tmp/autotest.log ] || echo "no autotest log" > /tmp/autotest.log
           cp /tmp/smoke.log ci_logs/smoke.log
           cp /tmp/autotest.log ci_logs/autotest.log
-          (ls -la assets/models textures audio build/android 2>&1 || true) > ci_logs/assets.txt
+          (
+            ls -la assets/models textures audio build/android 2>&1 || true
+            echo "== names in char_1.glb =="
+            grep -a -o '"name":"[^"]*"' assets/models/char_1.glb 2>/dev/null | head -40 || true
+            echo "== textures in char_1.glb =="
+            grep -a -o '"images":\[[^]]*\]' assets/models/char_1.glb 2>/dev/null | head -5 || true
+          ) > ci_logs/assets.txt
           tail -n 40 ci_logs/autotest.log
 
       - name: Attach APK to release (direct download link)
