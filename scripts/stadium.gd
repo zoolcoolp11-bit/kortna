@@ -53,17 +53,17 @@ func _build_env() -> void:
 	env.background_color = Color(0.008, 0.012, 0.035)
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	env.ambient_light_color = Color(0.42, 0.50, 0.72)
-	env.ambient_light_energy = 0.55
+	env.ambient_light_energy = 0.5
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.tonemap_exposure = 1.05
+	env.tonemap_exposure = 1.0
 	we.environment = env
 	add_child(we)
 	moon = DirectionalLight3D.new()
 	moon.light_color = Color(0.62, 0.72, 1.0)
-	moon.light_energy = 0.55
+	moon.light_energy = 0.5
 	moon.rotation_degrees = Vector3(-58, 35, 0)
 	moon.shadow_enabled = true
-	moon.directional_shadow_max_distance = 55.0
+	moon.directional_shadow_max_distance = 45.0
 	add_child(moon)
 
 func _build_sky() -> void:
@@ -304,7 +304,7 @@ func _build_stands() -> void:
 	rng.seed = 2026
 	var placed = 0
 	var tries = 0
-	while placed < 10 and tries < 40:
+	while placed < 4 and tries < 40:
 		tries += 1
 		var sz2 = -1.0 if placed % 2 == 0 else 1.0
 		var row = rng.randi() % 3
@@ -354,10 +354,10 @@ func _build_floodlights() -> void:
 				lamp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				head.add_child(lamp)
 		var hq = QuadMesh.new()
-		hq.size = Vector2(7.0, 7.0)
+		hq.size = Vector2(3.2, 3.2)
 		var halo = MeshInstance3D.new()
 		halo.mesh = hq
-		halo.material_override = models.additive_mat("glow", Color(1.0, 0.9, 0.65, 0.85), true)
+		halo.material_override = models.additive_mat("glow", Color(1.0, 0.9, 0.65, 0.32), true)
 		halo.position = Vector3(0, 0, -0.6)
 		halo.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		head.add_child(halo)
@@ -365,22 +365,22 @@ func _build_floodlights() -> void:
 		sp.spot_range = 70.0
 		sp.spot_angle = 44.0
 		sp.spot_attenuation = 0.9
-		sp.light_energy = 14.0
+		sp.light_energy = 7.5
 		sp.light_color = Color(1.0, 0.95, 0.84)
 		sp.shadow_enabled = false
 		head.add_child(sp)
 		flood_lights.append(sp)
 		var bcm = CylinderMesh.new()
-		bcm.top_radius = 5.2
-		bcm.bottom_radius = 0.5
-		bcm.height = 17.0
-		bcm.radial_segments = 12
+		bcm.top_radius = 3.0
+		bcm.bottom_radius = 0.4
+		bcm.height = 14.0
+		bcm.radial_segments = 10
 		bcm.rings = 1
 		var beam = MeshInstance3D.new()
 		beam.mesh = bcm
-		beam.material_override = models.additive_mat("beam", Color(1.0, 0.95, 0.8, 0.18), false)
+		beam.material_override = models.additive_mat("beam", Color(1.0, 0.95, 0.8, 0.07), false)
 		beam.rotation.x = -PI * 0.5
-		beam.position = Vector3(0, 0, -8.6)
+		beam.position = Vector3(0, 0, -8.0)
 		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		head.add_child(beam)
 

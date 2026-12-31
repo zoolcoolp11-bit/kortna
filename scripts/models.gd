@@ -7,6 +7,7 @@ const CHAR_COUNT = 12
 var _mats = {}
 var _tex = {}
 var _scenes = {}
+var _kit_cache = {}
 var _art = null
 
 func _art_ref():
@@ -258,31 +259,47 @@ func spawn_palm(target_h: float):
 	holder.add_child(inst)
 	return holder
 
-func _apply_kit(inst: Node, kit: Color, shorts: Color) -> bool:
+func _kit_key(mat, col: Color) -> String:
+	return "%s|%s|%s" % [String(mat.resource_path), String(mat.resource_name), col.to_html(false)]
+
+func retint_character(root: Node, kit: Color, shorts: Color) -> bool:
 	if DisplayServer.get_name() == "headless":
 		return false
 	var meshes: Array = []
-	collect_meshes(inst, meshes)
+	collect_meshes(root, meshes)
 	var shirt_done = false
 	for m in meshes:
 		var mi = m as MeshInstance3D
 		if mi == null or mi.mesh == null:
 			continue
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var sc = mi.mesh.get_surface_count()
 		for i in range(sc):
 			var mat = mi.get_active_material(i)
 			if mat == null:
 				continue
-			var nm = String(mat.resource_name).to_lower()
-			var dup = mat.duplicate() as StandardMaterial3D
-			if dup == null:
+			var mk = "orig_mat_%d" % i
+			var base_mat = mat
+			if mi.has_meta(mk):
+				base_mat = mi.get_meta(mk)
+			else:
+				mi.set_meta(mk, mat)
+			var nm = String(base_mat.resource_name).to_lower()
+			var is_shirt = nm.find("shirt") >= 0 or nm.find("top") >= 0 or nm.find("torso") >= 0 or nm.find("jacket") >= 0 or nm.find("hoodie") >= 0
+			var is_shorts = nm.find("pant") >= 0 or nm.find("short") >= 0 or nm.find("leg") >= 0 or nm.find("jean") >= 0 or nm.find("trouser") >= 0
+			if not is_shirt and not is_shorts:
 				continue
-			if nm.find("shirt") >= 0 or nm.find("top") >= 0 or nm.find("torso") >= 0 or nm.find("jacket") >= 0 or nm.find("hoodie") >= 0:
-				dup.albedo_color = kit
+			var col = kit if is_shirt else shorts
+			if is_shirt:
 				shirt_done = true
-			elif nm.find("pant") >= 0 or nm.find("short") >= 0 or nm.find("leg") >= 0 or nm.find("jean") >= 0 or nm.find("trouser") >= 0:
-				dup.albedo_color = shorts
-			mi.set_surface_override_material(i, dup)
+			var key = _kit_key(base_mat, col)
+			if not _kit_cache.has(key):
+				var dup = base_mat.duplicate() as StandardMaterial3D
+				if dup == null:
+					continue
+				dup.albedo_color = col
+				_kit_cache[key] = dup
+			mi.set_surface_override_material(i, _kit_cache[key])
 	return shirt_done
 
 func spawn_character(char_idx: int, kit: Color, shorts: Color, height_scale: float) -> Dictionary:
@@ -297,18 +314,21 @@ func spawn_character(char_idx: int, kit: Color, shorts: Color, height_scale: flo
 	inst.scale = Vector3(height_scale, height_scale, height_scale)
 	var anim = find_anim_player(inst)
 	var skel = find_skeleton(inst)
-	var shirt_done = _apply_kit(inst, kit, shorts)
+	var shirt_done = retint_character(inst, kit, shorts)
+	var bib = null
 	if not shirt_done:
-		var bib = MeshInstance3D.new()
+		var bib_mi = MeshInstance3D.new()
 		var cap = CapsuleMesh.new()
 		cap.radius = 0.22
 		cap.height = 0.58
 		cap.radial_segments = 14
 		cap.rings = 4
-		bib.mesh = cap
-		bib.material_override = color_mat(kit, 0.85)
-		bib.position = Vector3(0.0, 1.20, 0.0)
-		root.add_child(bib)
+		bib_mi.mesh = cap
+		bib_mi.material_override = color_mat(kit, 0.85)
+		bib_mi.position = Vector3(0.0, 1.20, 0.0)
+		bib_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		root.add_child(bib_mi)
+		bib = bib_mi
 	if anim != null:
 		anim.playback_default_blend_time = 0.12
 		for a in anim.get_animation_list():
@@ -318,7 +338,7 @@ func spawn_character(char_idx: int, kit: Color, shorts: Color, height_scale: flo
 				if an != null:
 					an.loop_mode = Animation.LOOP_LINEAR
 		anim.stop()
-	return {"root": root, "anim": anim, "skel": skel, "fallback": false, "limbs": {}}
+	return {"root": root, "anim": anim, "skel": skel, "fallback": false, "limbs": {}, "bib": bib}
 
 func spawn_fan(char_idx: int):
 	var scn = char_scene(char_idx)
@@ -328,6 +348,11 @@ func spawn_fan(char_idx: int):
 	if inst == null:
 		return null
 	inst.scale = Vector3(0.86, 0.86, 0.86)
+	var meshes: Array = []
+	collect_meshes(inst, meshes)
+	for m in meshes:
+		if m is MeshInstance3D:
+			m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var anim = find_anim_player(inst)
 	if anim != null:
 		for a in anim.get_animation_list():
@@ -349,7 +374,7 @@ func spawn_fan(char_idx: int):
 		if pick != "":
 			anim.play(pick)
 			anim.seek(randf() * 1.5, true)
-		anim.speed_scale = 0.75 + randf() * 0.5
+		anim.speed_scale = 0.75 + randf() * 0.2
 	return inst
 
 func _fallback_character(kit: Color, shorts: Color) -> Dictionary:
@@ -363,6 +388,7 @@ func _fallback_character(kit: Color, shorts: Color) -> Dictionary:
 	torso.mesh = tm
 	torso.material_override = color_mat(kit, 0.85)
 	torso.position = Vector3(0, 1.17, 0)
+	torso.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(torso)
 	var head = MeshInstance3D.new()
 	var hm = SphereMesh.new()
@@ -441,4 +467,4 @@ func _fallback_character(kit: Color, shorts: Color) -> Dictionary:
 			limbs["arm_l"] = arm
 		else:
 			limbs["arm_r"] = arm
-	return {"root": root, "anim": null, "skel": null, "fallback": true, "limbs": limbs}
+	return {"root": root, "anim": null, "skel": null, "fallback": true, "limbs": limbs, "bib": null}
