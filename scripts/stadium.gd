@@ -295,6 +295,8 @@ func _build_stands() -> void:
 		var zc = near_front + (float(i) + 0.5) * near_d
 		_add_box(Vector3(long_len, ytop, near_d), Vector3(0.0, ytop * 0.5, zc), step_mat, null, true)
 		_crowd_quad(long_len, 0.88, Vector3(0.0, ytop - 0.30, near_front + float(i) * near_d - 0.03), PI, long_len / 8.8)
+		# spectators standing on the tread, seen from behind the near stand
+		_crowd_quad(long_len, 0.92, Vector3(0.0, ytop + 0.34, near_front + (float(i) + 1.0) * near_d - 0.10), 0.0, long_len / 8.8)
 	_add_box(Vector3(long_len, 4.6, 0.5), Vector3(0.0, 2.3, near_front + float(near_rows) * near_d + 0.30), wall_mat, null, true)
 	# far side: bigger stand, 12 rows
 	var far_rows = 12
