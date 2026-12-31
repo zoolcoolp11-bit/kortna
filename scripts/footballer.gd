@@ -105,11 +105,11 @@ func _pick_anim(cands: Array) -> String:
 	return ""
 
 func _build_anim_map() -> void:
-	anim_map["idle"] = _pick_anim(["idle_loop", "idle", "foldarms"])
-	anim_map["run"] = _pick_anim(["jog_fwd", "jog", "run", "walk"])
+	anim_map["idle"] = _pick_anim(["idle_loop", "idle"])
+	anim_map["run"] = _pick_anim(["jog_fwd", "run", "walk"])
 	anim_map["sprint"] = _pick_anim(["sprint", "jog_fwd", "run", "walk"])
-	anim_map["kick"] = _pick_anim(["kick", "slide", "sword_regular_a", "melee_hook", "overhandthrow", "punch_cross", "punch_jab", "sword_attack"])
-	anim_map["celebrate"] = _pick_anim(["dance", "victory", "yes", "sword_dash", "jump_start"])
+	anim_map["kick"] = _pick_anim(["punch", "swordslash", "shoot_onehanded", "kick", "slide", "melee_hook", "overhandthrow"])
+	anim_map["celebrate"] = _pick_anim(["victory", "dance", "yes"])
 	var kn = String(anim_map.get("kick", ""))
 	if kn != "":
 		var ka = anim.get_animation(kn)

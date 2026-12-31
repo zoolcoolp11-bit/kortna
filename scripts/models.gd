@@ -131,9 +131,8 @@ render_mode cull_back, diffuse_burley, specular_schlick_ggx;
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap, repeat_enable;
 uniform bool use_tex = false;
 uniform vec2 tiling = vec2(16.0, 11.0);
-uniform vec3 base_color : source_color = vec3(0.075, 0.235, 0.065);
 void fragment() {
-	vec3 c = base_color;
+	vec3 c = vec3(0.075, 0.235, 0.065);
 	if (use_tex) { c = texture(albedo_tex, UV * tiling).rgb; }
 	float s = step(0.5, fract(UV.x * 14.0));
 	c *= mix(0.80, 1.10, s);
@@ -220,7 +219,46 @@ func collect_meshes(n: Node, out: Array) -> void:
 	for c in n.get_children():
 		collect_meshes(c, out)
 
+func _collect_aabb(node: Node, xf: Transform3D, out: Array) -> void:
+	var cur = xf
+	if node is Node3D:
+		cur = xf * (node as Node3D).transform
+	if node is MeshInstance3D:
+		var mi = node as MeshInstance3D
+		if mi.mesh != null:
+			out.append(cur * mi.mesh.get_aabb())
+	for c in node.get_children():
+		_collect_aabb(c, cur, out)
+
+func spawn_palm(target_h: float):
+	if not ResourceLoader.exists("res://assets/models/palm.glb"):
+		return null
+	var scn = load("res://assets/models/palm.glb")
+	if scn == null:
+		return null
+	var inst = scn.instantiate() as Node3D
+	if inst == null:
+		return null
+	var boxes: Array = []
+	_collect_aabb(inst, Transform3D.IDENTITY, boxes)
+	var box: AABB
+	if boxes.is_empty():
+		box = AABB(Vector3(-1, 0, -1), Vector3(2, 7, 2))
+	else:
+		box = boxes[0]
+		for i in range(1, boxes.size()):
+			box = box.merge(boxes[i])
+	var h = maxf(box.size.y, 0.01)
+	var s = target_h / h
+	var holder = Node3D.new()
+	inst.scale = Vector3(s, s, s)
+	inst.position = Vector3(-box.position.x * s - box.size.x * 0.5 * s, -box.position.y * s, -box.position.z * s - box.size.z * 0.5 * s)
+	holder.add_child(inst)
+	return holder
+
 func _apply_kit(inst: Node, kit: Color, shorts: Color) -> bool:
+	if DisplayServer.get_name() == "headless":
+		return false
 	var meshes: Array = []
 	collect_meshes(inst, meshes)
 	var shirt_done = false

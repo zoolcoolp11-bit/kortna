@@ -512,7 +512,13 @@ func _build_surroundings() -> void:
 		win.position = Vector3(0, h * 0.06, d * 0.5 + 0.07)
 	var palm_pos = [Vector3(20.5, 0, 16.0), Vector3(-20.5, 0, 16.0), Vector3(20.5, 0, -16.0), Vector3(-20.5, 0, -16.0), Vector3(24.0, 0, 6.0), Vector3(-24.0, 0, -7.0)]
 	for pp in palm_pos:
-		_add_palm(pp, rng.randf_range(0.85, 1.15))
+		var real_palm = models.spawn_palm(7.6)
+		if real_palm != null:
+			real_palm.position = pp
+			real_palm.rotation.y = rng.randf_range(0.0, TAU)
+			add_child(real_palm)
+		else:
+			_add_palm(pp, rng.randf_range(0.85, 1.15))
 	_build_water_tower(Vector3(26.0, 0, 24.0))
 
 func apply_quality(shadows_on: bool, high: bool, crowd_on: bool) -> void:
